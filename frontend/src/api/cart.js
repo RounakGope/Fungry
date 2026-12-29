@@ -2,7 +2,7 @@ import api from './client'
 
 /** View the logged-in user's cart. */
 export const getCart = () =>
-  api.get('/cart/').then((r) => r.data)
+  api.get('/cart').then((r) => r.data)
 
 /** Add a menu item to the logged-in user's cart. */
 export const addToCart = (menuItemId) =>

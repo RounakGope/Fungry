@@ -19,8 +19,8 @@ public class AddressController {
 
     private final AddressServiceIMPL addressServiceIMPL;
 
-    //Create Address
-    @PostMapping("/")
+    //Create Address (supports both /address and /address/)
+    @PostMapping({"", "/"})
     public ResponseEntity<AddressDTO> create(
                                              @RequestBody AddressCreateDTO address,@AuthenticationPrincipal UserPrincipal principal) {
         Long userId=principal.getUser().getUserId();

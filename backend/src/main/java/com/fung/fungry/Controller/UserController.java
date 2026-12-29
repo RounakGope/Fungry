@@ -49,6 +49,8 @@ public class UserController {
     public ResponseEntity<UserDTO> updateUser(@RequestBody UserDTO userDTO,@AuthenticationPrincipal UserPrincipal principal)
     {
         Long userId=principal.getUser().getUserId();
+        // Prevent self-service role escalation — only AdminUserController can change roles
+        userDTO.setUserRole(principal.getUser().getRole());
         UserDTO userDTO1=userServiceIMPL.updateUser(userId, userDTO);
         return ResponseEntity.ok(userDTO1);
     }

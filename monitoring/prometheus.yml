@@ -10,10 +10,9 @@ scrape_configs:
         labels:
           environment: 'docker'
 
-  # Uncomment if running Spring Boot in IntelliJ on your host machine while Prometheus runs in Docker:
-  # - job_name: 'fungry-backend-local-ide'
-  #   metrics_path: '/actuator/prometheus'
-  #   static_configs:
-  #     - targets: ['host.docker.internal:9080']
-  #       labels:
-  #         environment: 'local-ide'
+  - job_name: 'fungry-backend-local-ide'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['host.docker.internal:9080']
+        labels:
+          environment: 'local-ide'

@@ -63,13 +63,20 @@ public class CartServiceIMPL implements CartService {
 
 
     @Override
+    @Transactional(readOnly = true)
     public CartDTO viewCart(Long userId) {
-        User user=userRepository.findById(userId).orElseThrow(()->{
-            log.error("User not found for {}",userId); return new ResourceNotFoundException("User Not Found");
-        });
-        Cart cart=cartRepository.findById(user.getCart().getCartId()).orElseThrow(()-> new ResourceNotFoundException("Cart Not Found"));
-        CartDTO cartDTO=cartToDTO(cart);
-        return cartDTO;
+        if (!userRepository.existsById(userId)) {
+            log.error("User not found for {}", userId);
+            throw new ResourceNotFoundException("User Not Found");
+        }
+        Cart cart = cartRepository.findByUser_UserId(userId).orElse(null);
+        if (cart == null) {
+            CartDTO empty = new CartDTO();
+            empty.setCartItemDTOS(new ArrayList<>());
+            empty.setTotalAmt(0L);
+            return empty;
+        }
+        return cartToDTO(cart);
     }
 
     @Override

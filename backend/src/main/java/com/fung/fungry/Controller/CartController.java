@@ -15,8 +15,8 @@ public class CartController {
 
     private final CartServiceIMPL cartServiceIMPL;
 
-    // View Cart
-    @GetMapping("/")
+    // View Cart (supports both /cart and /cart/ because Vercel strips trailing slashes)
+    @GetMapping({"", "/"})
     public ResponseEntity<CartDTO> viewCart(@AuthenticationPrincipal UserPrincipal principal) {
         Long userId=principal.getUser().getUserId();
 

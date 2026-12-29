@@ -159,10 +159,9 @@ describe('Frontend Login & Signup Reliability Suite', () => {
     await waitFor(() => {
       expect(usersApi.createUser).toHaveBeenCalledTimes(1)
       expect(authApi.login).toHaveBeenCalledTimes(1)
+      // Account already exists in Postgres; keeping the user on /signup causes a 409 Conflict on retry!
+      expect(screen.getByTestId('path').textContent).toBe('/login')
     })
-
-    // Account already exists in Postgres; keeping the user on /signup causes a 409 Conflict on retry!
-    expect(screen.getByTestId('path').textContent).toBe('/login')
   })
 
   it('FT-05: Partial login failure (authApi.login succeeds, getUserRole fails) must NOT leave AuthContext half-authenticated with null role', async () => {

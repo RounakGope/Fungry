@@ -107,6 +107,13 @@ class OrderPaymentFlowIntegrationTest {
         mockMvc.perform(post("/api-v2.0/cart/add/" + actors.menuItemId).session(customerSession))
                 .andExpect(status().isOk());
 
+        // Verify both /cart (Vercel stripped trailing slash) and /cart/ return the populated cart
+        mockMvc.perform(get("/api-v2.0/cart").session(customerSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalAmt").value(500))
+                .andExpect(jsonPath("$.cartItemDTOS.length()").value(1))
+                .andExpect(jsonPath("$.restaurantName").value("Spice Garden"));
+
         mockMvc.perform(get("/api-v2.0/cart/").session(customerSession))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalAmt").value(500))

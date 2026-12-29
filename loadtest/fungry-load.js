@@ -4,14 +4,12 @@ import { check, sleep } from 'k6'
 /**
  * Fungry k6 Load & Resilience Test
  *
- * Usage (with Docker Compose running):
- *   k6 run loadtest/fungry-load.js
- *   k6 run -e BASE_URL=http://localhost:9080 loadtest/fungry-load.js
+ * Each virtual user (VU) registers & logs in once with its own unique account
+ * so Spring Security's maximumSessions(1) policy doesn't evict sibling VUs.
  *
- * Interview demo tip:
- *   Open Grafana (http://localhost:3000 -> Fungry -> Reliability & Performance Overview),
- *   start this script, and mid-run execute `docker compose stop redis` to watch
- *   `Redis Cache Fallback Errors` spike while HTTP 200s stay green!
+ * Live dashboards:
+ *   - k6 built-in UI: $env:K6_WEB_DASHBOARD="true"; k6 run loadtest/fungry-load.js  -> http://localhost:5665
+ *   - Grafana UI:     http://localhost:3000 (admin/admin) -> Fungry -> Reliability & Performance Overview
  */
 const BASE_URL = __ENV.BASE_URL || 'http://localhost:9080'
 
@@ -27,39 +25,46 @@ export const options = {
   },
 }
 
-export function setup() {
-  const email = `loadtest_${Date.now()}@fungry.test`
+const runId = Date.now()
+let loggedIn = false
+
+function ensureSession() {
+  if (loggedIn) return
+
+  const email = `loadtest_${runId}_vu${__VU}@fungry.test`
   const password = 'LoadTestPassword123'
 
   const signupRes = http.post(
     `${BASE_URL}/api-v2.0/users`,
     JSON.stringify({
-      userName: 'LoadTester',
+      userName: `LoadVU${__VU}`,
       userEmail: email,
       phoneNumber: '9876543210',
       password,
     }),
     { headers: { 'Content-Type': 'application/json' } }
   )
+  check(signupRes, { 'vu signup 201': (r) => r.status === 201 })
 
-  check(signupRes, { 'setup signup 201': (r) => r.status === 201 })
-  return { email, password }
+  const loginRes = http.post(
+    `${BASE_URL}/api-v2.0/auth/login`,
+    JSON.stringify({ userEmail: email, password }),
+    { headers: { 'Content-Type': 'application/json' } }
+  )
+  check(loginRes, { 'vu login 200': (r) => r.status === 200 })
+
+  if (loginRes.status === 200) {
+    loggedIn = true
+  }
 }
 
-export default function (data) {
-  // 1. Health check
+export default function () {
+  ensureSession()
+
   const health = http.get(`${BASE_URL}/actuator/health`)
   check(health, { 'health 200': (r) => r.status === 200 })
 
-  // 2. Login (establishes session cookie in k6 VU cookie jar)
-  const loginRes = http.post(
-    `${BASE_URL}/api-v2.0/auth/login`,
-    JSON.stringify({ userEmail: data.email, password: data.password }),
-    { headers: { 'Content-Type': 'application/json' } }
-  )
-  check(loginRes, { 'login 200': (r) => r.status === 200 })
-
-  // 3. Cached endpoints (exercises Redis @Cacheable + CacheErrorHandler fallback when Redis is stopped)
+  // Cached endpoints (exercises Redis @Cacheable + CacheErrorHandler fallback when Redis is stopped)
   const restaurantsRes = http.get(`${BASE_URL}/api-v2.0/restaurant/all?page=0&size=10`)
   check(restaurantsRes, { 'restaurants 200': (r) => r.status === 200 })
 

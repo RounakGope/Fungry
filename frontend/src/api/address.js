@@ -2,7 +2,7 @@ import api from './client'
 
 /** Create an address for the logged-in user. */
 export const createAddress = (data) =>
-  api.post('/address/', data).then((r) => r.data)
+  api.post('/address', data).then((r) => r.data)
 
 /** Update one of the logged-in user's addresses. */
 export const updateAddress = (addressId, data) =>

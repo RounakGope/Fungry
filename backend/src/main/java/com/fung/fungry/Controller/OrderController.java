@@ -18,7 +18,7 @@ public class OrderController {
 
    private final OrderServiceIMPL orderServiceIMPL;
 
-   @PostMapping("/")
+   @PostMapping({"", "/"})
     public ResponseEntity<OrderDTO> create(
            @AuthenticationPrincipal UserPrincipal principal)
    {

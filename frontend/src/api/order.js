@@ -2,7 +2,7 @@ import api from './client'
 
 /** Create an order from the logged-in user's cart. Address is set separately. */
 export const createOrder = () =>
-  api.post('/order/').then((r) => r.data)
+  api.post('/order').then((r) => r.data)
 
 /** Attach a delivery address to an existing order. */
 export const setOrderAddress = (orderId, addressId) =>

@@ -253,6 +253,122 @@ class AuthBaselineAndSessionTest {
                 .andExpect(status().isUnauthorized());
     }
 
+    @Test
+    @DisplayName("CON-07: Admin changing a user's role expires their stale HttpSession immediately")
+    void con07_adminRoleChangeImmediatelyExpiresUsersOldSession() throws Exception {
+        User admin = new User();
+        admin.setUserName("SuperAdmin");
+        admin.setUserMail("superadmin@fungry.test");
+        admin.setUserPasswordHash(passwordEncoder.encode("AdminPass123"));
+        admin.setPhoneNumber("9000000000");
+        admin.setRole(UserRole.ADMIN);
+        admin.setIsActive(true);
+        userRepository.save(admin);
+
+        registerTestUser("promoted@fungry.test", "StrongPassword123");
+        User target = userRepository.findByUserMail("promoted@fungry.test").orElseThrow();
+
+        MockHttpSession userSession = loginAndGetSession("promoted@fungry.test", "StrongPassword123");
+        MockHttpSession adminSession = loginAndGetSession("superadmin@fungry.test", "AdminPass123");
+
+        mockMvc.perform(put("/api-v2.0/admin/users/" + target.getUserId())
+                        .session(adminSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "userName": "PromotedOwner",
+                                  "userEmail": "promoted@fungry.test",
+                                  "phoneNumber": "9876543210",
+                                  "userRole": "RESTAURANT_OWNER"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.userRole").value("RESTAURANT_OWNER"));
+
+        // Old session with stale ROLE_CUSTOMER must now be expired (401)
+        mockMvc.perform(get("/api-v2.0/auth/me").session(userSession))
+                .andExpect(status().isUnauthorized());
+
+        // Re-logging in issues a fresh session carrying the updated RESTAURANT_OWNER role
+        MockHttpSession freshSession = loginAndGetSession("promoted@fungry.test", "StrongPassword123");
+        mockMvc.perform(get("/api-v2.0/users/userRole").session(freshSession))
+                .andExpect(status().isOk())
+                .andExpect(content().string("\"RESTAURANT_OWNER\""));
+    }
+
+    @Test
+    @DisplayName("CON-08: Changing password revokes active HttpSession immediately and requires new password")
+    void con08_passwordChangeRevokesActiveSession() throws Exception {
+        registerTestUser("passrotate@fungry.test", "OldPassword123");
+        MockHttpSession session = loginAndGetSession("passrotate@fungry.test", "OldPassword123");
+
+        mockMvc.perform(put("/api-v2.0/users/updatePassword")
+                        .session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "oldPassword": "OldPassword123",
+                                  "newPassword": "NewPassword456"
+                                }
+                                """))
+                .andExpect(status().isOk());
+
+        // Previous session must be invalidated immediately
+        mockMvc.perform(get("/api-v2.0/auth/me").session(session))
+                .andExpect(status().isUnauthorized());
+
+        // Old password rejected, new password succeeds
+        mockMvc.perform(post("/api-v2.0/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "userEmail": "passrotate@fungry.test",
+                                  "password": "OldPassword123"
+                                }
+                                """))
+                .andExpect(status().isUnauthorized());
+
+        loginAndGetSession("passrotate@fungry.test", "NewPassword456");
+    }
+
+    @Test
+    @DisplayName("CON-09: Profile/phone update reflects immediately on /auth/me and blocks self role escalation")
+    void con09_profileUpdateRefreshesMeAndBlocksSelfRoleEscalation() throws Exception {
+        registerTestUser("profile-sync@fungry.test", "StrongPassword123");
+        MockHttpSession session = loginAndGetSession("profile-sync@fungry.test", "StrongPassword123");
+
+        mockMvc.perform(put("/api-v2.0/users/updatePhone")
+                        .session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"number\": \"7777777777\"}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api-v2.0/auth/me").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.phoneNumber").value("7777777777"));
+
+        // Self-update attempting to escalate to ADMIN must keep CUSTOMER
+        mockMvc.perform(put("/api-v2.0/users/update")
+                        .session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "userName": "UpdatedName",
+                                  "userEmail": "profile-sync@fungry.test",
+                                  "phoneNumber": "7777777777",
+                                  "userRole": "ADMIN"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.userName").value("UpdatedName"))
+                .andExpect(jsonPath("$.userRole").value("CUSTOMER"));
+
+        mockMvc.perform(get("/api-v2.0/auth/me").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.userName").value("UpdatedName"))
+                .andExpect(jsonPath("$.userRole").value("CUSTOMER"));
+    }
+
     private void registerTestUser(String email, String password) throws Exception {
         mockMvc.perform(post("/api-v2.0/users")
                         .contentType(MediaType.APPLICATION_JSON)

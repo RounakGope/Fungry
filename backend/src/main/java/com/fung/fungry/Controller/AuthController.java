@@ -83,6 +83,7 @@ public class AuthController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
         UserPrincipal principal = (UserPrincipal) authentication.getPrincipal();
-        return ResponseEntity.ok(userServiceIMPL.mapToDTO(principal.getUser()));
+        // Read via @Cacheable getUserById (evicted on every profile/phone/role update) instead of stale HttpSession snapshot
+        return ResponseEntity.ok(userServiceIMPL.getUserById(principal.getUser().getUserId()));
     }
 }

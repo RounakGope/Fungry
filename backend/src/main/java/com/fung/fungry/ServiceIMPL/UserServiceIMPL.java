@@ -1,5 +1,6 @@
 package com.fung.fungry.ServiceIMPL;
 
+import com.fung.fungry.Configuration.UserPrincipal;
 import com.fung.fungry.Enums.UserRole;
 import com.fung.fungry.Exception.ResourceNotFoundException;
 import com.fung.fungry.Exception.UserOperationException;
@@ -23,6 +24,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.security.core.session.SessionInformation;
+import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,6 +41,13 @@ public class UserServiceIMPL implements UserService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final  OrderRepository orderRepository;
+    private final SessionRegistry sessionRegistry;
+
+    private void expireActiveSessions(User user) {
+        UserPrincipal lookupPrincipal = new UserPrincipal(user);
+        sessionRegistry.getAllSessions(lookupPrincipal, false)
+                .forEach(SessionInformation::expireNow);
+    }
 
     public UserDTO mapToDTO(User user)
     {
@@ -119,24 +129,42 @@ public class UserServiceIMPL implements UserService {
             log.warn("no such user found with userid={}",userId);
             return new ResourceNotFoundException("No User Found");
         });
-        Optional<User> existUser=userRepository.findByUserMail(userDTO.getUserEmail());
+        UserRole previousRole = user.getRole();
+        String normalizedEmail = userDTO.getUserEmail() == null
+                ? user.getUserMail()
+                : userDTO.getUserEmail().trim().toLowerCase(java.util.Locale.ROOT);
+        Optional<User> existUser=userRepository.findByUserMail(normalizedEmail);
         if (existUser.isPresent() && !existUser.get().getUserId().equals(user.getUserId()))
         {
             log.warn("User already present with username={}", userDTO.getUserName());
             throw new UserOperationException("Email Already Present");
         }
-        user.setUserMail(userDTO.getUserEmail());
+        user.setUserMail(normalizedEmail);
         user.setUserName(userDTO.getUserName());
         user.setPhoneNumber(userDTO.getPhoneNumber());
-        user.setRole(userDTO.getUserRole());
+        if (userDTO.getUserRole() != null) {
+            user.setRole(userDTO.getUserRole());
+        }
         user.setUpdatedAt(LocalDateTime.now());
+        userRepository.save(user);
+
+        // If role changed (e.g. promoted/demoted by Admin), expire active HttpSessions immediately
+        // so stale GrantedAuthorities in memory are revoked.
+        if (previousRole != user.getRole()) {
+            log.info("Role changed for userId={} ({} -> {}), expiring active sessions", userId, previousRole, user.getRole());
+            expireActiveSessions(user);
+        }
+
         log.info("updated the user with userId={}",userId);
         return mapToDTO(user);
     }
 
     @Override
     @Transactional
-    @CacheEvict(value = "user",key = "#userId")
+    @Caching(evict = {
+            @CacheEvict(value = "user", key = "#userId"),
+            @CacheEvict(value = "userRole", key = "#userId")
+    })
     public void deleteUser(Long userId) {
         log.info("Deactivating user with id={}", userId);
         User user =userRepository.findById(userId).orElseThrow(()->{
@@ -145,6 +173,7 @@ public class UserServiceIMPL implements UserService {
         });
         user.setIsActive(false);
         userRepository.save(user);
+        expireActiveSessions(user);
         log
                 .info("user deactivated successfully with user id={}",userId);
     }
@@ -196,6 +225,7 @@ public class UserServiceIMPL implements UserService {
 
     @Override
     @Transactional
+    @CacheEvict(value = "user", key = "#userId")
     public UserDTO updatePassword(Long userId, String oldPassword, String newPassword) {
         log.info("User {} requested password change", userId);
         User user =userRepository.findById(userId).orElseThrow(()->{
@@ -215,6 +245,8 @@ public class UserServiceIMPL implements UserService {
 
         user.setUserPasswordHash(passwordEncoder.encode(newPassword));
         userRepository.save(user);
+        // Immediately revoke active sessions so compromised sessions cannot continue after password rotation
+        expireActiveSessions(user);
         log.info("Password updated successfully for user {}", userId);
 
         return mapToDTO(user);
