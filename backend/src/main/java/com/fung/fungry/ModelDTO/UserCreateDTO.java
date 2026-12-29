@@ -1,10 +1,11 @@
 package com.fung.fungry.ModelDTO;
 
-import com.fung.fungry.Enums.UserRole;
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.*;
+
+import java.util.Locale;
 
 @Getter
 @Setter
@@ -14,10 +15,15 @@ public class UserCreateDTO {
     @NotBlank(message = "UserName cannot be null")
     private String userName;
     @NotBlank(message = "UserEmail cannot be null")
+    @Email(message = "Invalid email format")
     private String userEmail;
     @NotBlank(message = "Password cannot be blank")
-    @Size(min = 8,message = "Minimum size of 8 is required")
+    @Size(min = 8, max = 72, message = "Password must be between 8 and 72 characters")
     private String password;
     @NotBlank(message = "Phone number cannot be blank")
-    private String phoneNumber ;
+    private String phoneNumber;
+
+    public void setUserEmail(String userEmail) {
+        this.userEmail = userEmail == null ? null : userEmail.trim().toLowerCase(Locale.ROOT);
+    }
 }

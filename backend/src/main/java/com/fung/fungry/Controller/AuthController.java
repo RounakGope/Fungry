@@ -6,6 +6,8 @@ import com.fung.fungry.ModelDTO.UserDTO;
 import com.fung.fungry.ServiceIMPL.UserServiceIMPL;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -14,6 +16,8 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.session.SessionRegistry;
+import org.springframework.security.web.authentication.session.SessionAuthenticationStrategy;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.web.bind.annotation.*;
@@ -25,12 +29,14 @@ public class AuthController {
 
     private final AuthenticationManager authenticationManager;
     private final UserServiceIMPL userServiceIMPL;
+    private final SessionAuthenticationStrategy sessionAuthenticationStrategy;
+    private final SessionRegistry sessionRegistry;
 
     private final SecurityContextRepository securityContextRepository =
             new HttpSessionSecurityContextRepository();
 
     @PostMapping("/login")
-    public ResponseEntity<UserDTO> login(@RequestBody LoginRequestDTO loginRequest,
+    public ResponseEntity<UserDTO> login(@Valid @RequestBody LoginRequestDTO loginRequest,
                                          HttpServletRequest request,
                                          HttpServletResponse response) {
 
@@ -40,6 +46,10 @@ public class AuthController {
                         loginRequest.getPassword()
                 )
         );
+
+        // Enforce maximumSessions(1), rotate JSESSIONID (session fixation protection),
+        // and register the new session ID in SessionRegistry
+        sessionAuthenticationStrategy.onAuthentication(authentication, request, response);
 
         SecurityContext context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(authentication);
@@ -56,7 +66,11 @@ public class AuthController {
 
     @PostMapping("/logout")
     public ResponseEntity<Void> logout(HttpServletRequest request, HttpServletResponse response) {
-        request.getSession().invalidate();
+        HttpSession session = request.getSession(false);
+        if (session != null) {
+            sessionRegistry.removeSessionInformation(session.getId());
+            session.invalidate();
+        }
         SecurityContextHolder.clearContext();
         return ResponseEntity.noContent().build();
     }

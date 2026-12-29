@@ -52,6 +52,7 @@ public class AddressServiceIMPL implements AddressService {
         addressToAdd.setZipcode(address.getZipCode());
         addressToAdd.setHouseNumber(address.getHouseNumber());
         log.info("created address entity for UserId {}",userId);
+        addressRepository.save(addressToAdd);
         user.getAddressList().add(addressToAdd);
 
         userRepository.save(user);

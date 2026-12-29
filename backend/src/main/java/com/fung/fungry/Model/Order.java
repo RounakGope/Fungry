@@ -56,6 +56,8 @@ public class Order {
     private PaymentMode paymentMode;
 
     private String stripePaymentIntentId;
+    private String paymentIdempotencyKey;
+    private Integer paymentAttempt = 0;
 
 
     @OneToMany(fetch = FetchType.LAZY,mappedBy = "order")

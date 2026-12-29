@@ -13,6 +13,7 @@ export default function PaymentForm({ orderId, onConfirmed }) {
 
   const pollStatus = useOrderStatusPoll(orderId, waitingOnWebhook)
   const confirmedRef = useRef(false)
+  const submittingRef = useRef(false)
 
   // Navigate away in an effect, never during render, and only once.
   useEffect(() => {
@@ -24,28 +25,32 @@ export default function PaymentForm({ orderId, onConfirmed }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    if (!stripe || !elements) return
+    if (!stripe || !elements || submittingRef.current) return
 
+    submittingRef.current = true
     setSubmitting(true)
     setErrorMsg(null)
 
-    const { error, paymentIntent } = await stripe.confirmPayment({
-      elements,
-      redirect: 'if_required', // stays inline — backend disabled redirect-based methods anyway
-    })
+    try {
+      const { error, paymentIntent } = await stripe.confirmPayment({
+        elements,
+        redirect: 'if_required', // stays inline — backend disabled redirect-based methods anyway
+      })
 
-    setSubmitting(false)
+      if (error) {
+        // Card declined, insufficient funds, etc. User can retry — same Elements instance.
+        setErrorMsg(error.message)
+        return
+      }
 
-    if (error) {
-      // Card declined, insufficient funds, etc. User can retry — same Elements instance.
-      setErrorMsg(error.message)
-      return
-    }
-
-    // paymentIntent.status here is Stripe's client-side view.
-    // It does NOT mean the order is confirmed — only the webhook confirms that.
-    if (paymentIntent?.status === 'succeeded' || paymentIntent?.status === 'processing') {
-      setWaitingOnWebhook(true)
+      // paymentIntent.status here is Stripe's client-side view.
+      // It does NOT mean the order is confirmed — only the webhook confirms that.
+      if (paymentIntent?.status === 'succeeded' || paymentIntent?.status === 'processing') {
+        setWaitingOnWebhook(true)
+      }
+    } finally {
+      submittingRef.current = false
+      setSubmitting(false)
     }
   }
 

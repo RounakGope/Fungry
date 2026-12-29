@@ -14,12 +14,16 @@ export default function StripePayment({ orderId, onConfirmed }) {
 
   useEffect(() => {
     let cancelled = false
+    const idempotencyKey = `order-${orderId}-intent`
 
-    if (!requestRef.current) {
-      requestRef.current = paymentApi.createPaymentIntent(orderId)
+    if (!requestRef.current || requestRef.current.orderId !== orderId) {
+      requestRef.current = {
+        orderId,
+        promise: paymentApi.createPaymentIntent(orderId, idempotencyKey),
+      }
     }
 
-    requestRef.current
+    requestRef.current.promise
       .then((data) => { if (!cancelled) setClientSecret(data.clientSecret) })
       .catch((err) => { if (!cancelled) setError(getErrorMessage(err)) })
 

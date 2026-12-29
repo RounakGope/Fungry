@@ -5,6 +5,9 @@ import com.fung.fungry.Enums.UserRole;
 import com.fung.fungry.Model.User;
 import com.fung.fungry.ModelDTO.*;
 import com.fung.fungry.ServiceIMPL.UserServiceIMPL;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.webmvc.autoconfigure.WebMvcProperties;
 import org.springframework.http.HttpStatus;
@@ -12,6 +15,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.session.SessionInformation;
+import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.web.bind.annotation.*;
 
 import java.security.Principal;
@@ -22,9 +27,10 @@ import java.util.List;
 @RequestMapping("/api-v2.0/users")
 public class UserController {
     private final UserServiceIMPL userServiceIMPL;
+    private final SessionRegistry sessionRegistry;
 
     @PostMapping
-    public ResponseEntity<UserDTO> addUser(@RequestBody UserCreateDTO userCreateDTO)
+    public ResponseEntity<UserDTO> addUser(@Valid @RequestBody UserCreateDTO userCreateDTO)
     {
         com.fung.fungry.ModelDTO.UserDTO user =userServiceIMPL.addUser(userCreateDTO);
         return ResponseEntity.status(HttpStatus.CREATED).body(user);
@@ -47,10 +53,21 @@ public class UserController {
         return ResponseEntity.ok(userDTO1);
     }
     @DeleteMapping("/delete")
-    public ResponseEntity<Void> delete(@AuthenticationPrincipal UserPrincipal principal)
+    public ResponseEntity<Void> delete(@AuthenticationPrincipal UserPrincipal principal,
+                                       HttpServletRequest request)
     {
         Long id=principal.getUser().getUserId();
         userServiceIMPL.deleteUser(id);
+
+        sessionRegistry.getAllSessions(principal, false)
+                .forEach(SessionInformation::expireNow);
+        HttpSession session = request.getSession(false);
+        if (session != null) {
+            sessionRegistry.removeSessionInformation(session.getId());
+            session.invalidate();
+        }
+        SecurityContextHolder.clearContext();
+
         return ResponseEntity.noContent().build();
     }
     @GetMapping("/userRole")

@@ -63,8 +63,11 @@ public class UserServiceIMPL implements UserService {
     @Override
     @Transactional
     public UserDTO addUser(@Valid UserCreateDTO userDTO) {
+        String normalizedEmail = userDTO.getUserEmail() == null
+                ? null
+                : userDTO.getUserEmail().trim().toLowerCase(java.util.Locale.ROOT);
 
-        Optional<User> user=userRepository.findByUserMail(userDTO.getUserEmail());
+        Optional<User> user=userRepository.findByUserMail(normalizedEmail);
         if (user.isPresent()) {
             log.warn("User already present with username={}", userDTO.getUserName());
             throw new UserOperationException(
@@ -73,7 +76,7 @@ public class UserServiceIMPL implements UserService {
             );
         }
             User newUser=new User();
-        newUser.setUserMail(userDTO.getUserEmail());
+        newUser.setUserMail(normalizedEmail);
         Cart cart=new Cart();
         cart.setTotalAmt(0L);
         cart.setUser(newUser);

@@ -94,12 +94,17 @@ public class CartServiceIMPL implements CartService {
         if(cartItems==null)
         {
             log.info("cart items is null");
-            cart.setCartItems(new ArrayList<>());
+            cartItems = new ArrayList<>();
+            cart.setCartItems(cartItems);
         }
         MenuItem menuItem=menuItemRepository.findById(menuItemId).orElseThrow(()-> new ResourceNotFoundException("MenuItem Not Found"));
-        if (!menuItem.getIsAvailable())
+        if (!Boolean.TRUE.equals(menuItem.getIsAvailable()))
         {
             throw new MenuItemException("The Item is Unavailable right now");
+        }
+        if (menuItem.getAvailableQuantity() == null || menuItem.getAvailableQuantity() <= 0)
+        {
+            throw new CartOperationException("Item is out of stock");
         }
 
         // NEW: block adding items from a different restaurant while cart is non-empty
@@ -119,6 +124,9 @@ public class CartServiceIMPL implements CartService {
         if(existingCartItems.isPresent())
         {
             CartItem  cartItem=existingCartItems.get();
+            if (cartItem.getQuantity() + 1 > menuItem.getAvailableQuantity()) {
+                throw new CartOperationException("Cannot exceed available stock");
+            }
             cartItem.setQuantity(cartItem.getQuantity()+1);
             log.info("increased cart item quantity by 1");
         }
@@ -178,6 +186,7 @@ public class CartServiceIMPL implements CartService {
         Cart cart = cartRepository.findById(user.getCart().getCartId()).orElseThrow(() -> new ResourceNotFoundException("No such cart available"));
         cart.getCartItems().clear();
         cart.setTotalAmt(0L);   // ← added
+        cart.setRestaurant(null);
 
         cartRepository.save(cart);
         return cartToDTO(cart);
@@ -195,6 +204,9 @@ public class CartServiceIMPL implements CartService {
         }
         cart.getCartItems().remove(cartItem);
         log.info("removed the cartitems={}", cartItemId);
+        if (cart.getCartItems().isEmpty()) {
+            cart.setRestaurant(null);
+        }
 
         long newTotal = cart.getCartItems().stream()
                 .mapToLong(item -> item.getMenuItem().getPrice() * item.getQuantity())

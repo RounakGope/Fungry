@@ -155,7 +155,12 @@ private final  RestaurantCacheHelper restaurantCacheHelper;
         }
         Restaurant restaurant=new Restaurant();
         restaurant.setName(restaurantCreateDTO.getName());
-        restaurant.setOwner(userRepository.findById(userId).orElseThrow());
+        User owner = userRepository.findById(userId)
+                .orElseThrow(() -> {
+                    log.warn("Owner user not found with id={}", userId);
+                    return new ResourceNotFoundException("OWNER NOT FOUND");
+                });
+        restaurant.setOwner(owner);
         restaurant.setCuisine(restaurantCreateDTO.getCuisine());
         restaurant.setDescription(restaurantCreateDTO.getDescription());
         RestaurantAddress restaurantAddress = mapToRestAddress(restaurantCreateDTO.getRestaurantAddressDTO());
@@ -293,6 +298,7 @@ private final  RestaurantCacheHelper restaurantCacheHelper;
            ratings.setRatingAverage(avg);
 
            ratingRepository.save(ratings);
+           restaurant.get().setRating(ratings);
             log.info("saved the rating with average of {},of restId={}",avg,restaurantId);
            return mapToRestDTO(restaurant.get());
         }

@@ -12,6 +12,7 @@ import com.stripe.exception.SignatureVerificationException;
 import com.stripe.exception.StripeException;
 import com.stripe.model.Event;
 import com.stripe.model.PaymentIntent;
+import com.stripe.net.RequestOptions;
 import com.stripe.net.Webhook;
 import com.stripe.param.PaymentIntentCreateParams;
 import jakarta.servlet.http.HttpServletRequest;
@@ -21,9 +22,11 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StreamUtils;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -42,11 +45,14 @@ public class PaymentController {
     private String webhookSecret;
 
     @PostMapping("/create-intent/{orderId}")
+    @Transactional
     public ResponseEntity<Map<String, String>> createIntent(
             @PathVariable Long orderId,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKeyHeader,
             @AuthenticationPrincipal UserPrincipal principal) throws StripeException {
 
-        Order order = orderRepository.findById(orderId)
+        // Acquire row-level lock on the order so concurrent "Pay" clicks serialize cleanly
+        Order order = orderRepository.findByIdForUpdate(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("No such order"));
 
         if (!order.getUser().getUserId().equals(principal.getUser().getUserId())) {
@@ -59,13 +65,31 @@ public class PaymentController {
             throw new OrderOperationException("Set delivery address before paying");
         }
 
+        int attempt = order.getPaymentAttempt() != null ? order.getPaymentAttempt() : 0;
+
         // Reuse an existing PaymentIntent if one was already created for this order
         if (order.getStripePaymentIntentId() != null) {
             PaymentIntent existing = PaymentIntent.retrieve(order.getStripePaymentIntentId());
-            if (!"canceled".equals(existing.getStatus()) && !"succeeded".equals(existing.getStatus())) {
-                return ResponseEntity.ok(Map.of("clientSecret", existing.getClientSecret()));
+            if ("succeeded".equals(existing.getStatus())) {
+                throw new OrderOperationException("Order is already paid");
             }
+            if (!"canceled".equals(existing.getStatus())) {
+                return ResponseEntity.ok(Map.of(
+                        "clientSecret", existing.getClientSecret(),
+                        "idempotencyKey", order.getPaymentIdempotencyKey() != null
+                                ? order.getPaymentIdempotencyKey()
+                                : "order-" + order.getOrderId() + "-attempt-" + attempt
+                ));
+            }
+            // Previous PaymentIntent was canceled on Stripe — bump attempt so Stripe accepts a new key
+            attempt += 1;
+            order.setPaymentAttempt(attempt);
+            order.setPaymentIdempotencyKey(null);
         }
+
+        String effectiveIdempotencyKey = (idempotencyKeyHeader != null && !idempotencyKeyHeader.isBlank())
+                ? idempotencyKeyHeader.trim()
+                : "order-" + order.getOrderId() + "-attempt-" + attempt;
 
         PaymentIntentCreateParams params = PaymentIntentCreateParams.builder()
                 .setAmount(order.getAmount() * 100)
@@ -79,12 +103,21 @@ public class PaymentController {
                 )
                 .build();
 
-        PaymentIntent intent = PaymentIntent.create(params);
+        RequestOptions requestOptions = RequestOptions.builder()
+                .setIdempotencyKey(effectiveIdempotencyKey)
+                .build();
+
+        PaymentIntent intent = PaymentIntent.create(params, requestOptions);
         order.setStripePaymentIntentId(intent.getId());
+        order.setPaymentIdempotencyKey(effectiveIdempotencyKey);
+        order.setPaymentAttempt(attempt);
         order.setPaymentMode(PaymentMode.ONLINE);
         orderRepository.save(order);
 
-        return ResponseEntity.ok(Map.of("clientSecret", intent.getClientSecret()));
+        return ResponseEntity.ok(Map.of(
+                "clientSecret", intent.getClientSecret(),
+                "idempotencyKey", effectiveIdempotencyKey
+        ));
     }
 
     @PostMapping("/webhook")
@@ -158,6 +191,12 @@ public class PaymentController {
         PaymentIntent intent = deserializePaymentIntent(event);
         Order order = orderRepository.findByStripePaymentIntentId(intent.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("No order for this intent"));
+
+        if (order.getPaymentStatus() == PaymentStatus.SUCCESS || order.getStatus() != OrderStatus.CREATED) {
+            log.info("Ignoring out-of-order payment_intent.payment_failed for order {} (status={}, paymentStatus={})",
+                    order.getOrderId(), order.getStatus(), order.getPaymentStatus());
+            return;
+        }
 
         order.setPaymentStatus(PaymentStatus.FAILED);
         orderRepository.save(order);

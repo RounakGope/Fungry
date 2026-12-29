@@ -17,6 +17,7 @@ import com.fung.fungry.Service.OrderService;
 
 import com.stripe.exception.StripeException;
 import com.stripe.model.Refund;
+import com.stripe.net.RequestOptions;
 import com.stripe.param.RefundCreateParams;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
@@ -123,6 +124,12 @@ public class OrderServiceIMPL implements OrderService {
                 .orElseThrow(() -> new ResourceNotFoundException("No such order"));
         if (!order.getUser().getUserId().equals(userId)) {
             throw new OrderOperationException("Order user mismatch");
+        }
+        if (order.getStatus() != OrderStatus.CREATED || order.getPaymentStatus() == PaymentStatus.SUCCESS) {
+            throw new OrderOperationException("Order is not awaiting payment");
+        }
+        if (order.getAddress() == null) {
+            throw new OrderOperationException("Set delivery address before confirming COD");
         }
         order.setStatus(OrderStatus.CONFIRMED);
         order.setPaymentStatus(PaymentStatus.PENDING);
@@ -390,7 +397,10 @@ public class OrderServiceIMPL implements OrderService {
             RefundCreateParams params = RefundCreateParams.builder()
                     .setPaymentIntent(paymentIntentId)
                     .build();
-            Refund.create(params);
+            RequestOptions requestOptions = RequestOptions.builder()
+                    .setIdempotencyKey("refund-" + paymentIntentId)
+                    .build();
+            Refund.create(params, requestOptions);
             log.info("Refund issued for payment intent {}", paymentIntentId);
         } catch (StripeException e) {
             log.error("Refund failed for payment intent {}", paymentIntentId, e);
