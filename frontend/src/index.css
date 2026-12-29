@@ -1,29 +1,40 @@
 @import "tailwindcss";
 
 @theme {
-  --color-primary-50: #ecfdf5;
-  --color-primary-100: #d1fae5;
-  --color-primary-200: #a7f3d0;
-  --color-primary-300: #6ee7b7;
-  --color-primary-400: #4ade80;
-  --color-primary-500: #22c55e;
-  --color-primary-600: #16a34a;
-  --color-primary-700: #15803d;
-  --color-primary-800: #166534;
-  --color-primary-900: #14532d;
+  /* Swiss / Bauhaus editorial palette matching reference */
+  --color-canvas: #e4e8e7;
+  --color-surface: #ffffff;
+  --color-surface-raised: #f7f8f7;
+  --color-surface-overlay: #eef1f0;
 
-  --color-surface: #0c100c;
-  --color-surface-raised: #141a14;
-  --color-surface-overlay: #1a221a;
-  --color-border: #2a352a;
-  --color-border-strong: #3a4a3a;
-  --color-muted: #8fa38f;
+  --color-ink: #111111;
+  --color-muted: #5a605d;
+  --color-border: #d0d5d3;
+  --color-border-strong: #111111;
 
+  --color-accent-red: #e8452c;
+  --color-accent-blue: #588ba8;
+  --color-accent-ice: #d6e6ee;
+
+  /* Map primary tokens cleanly so any legacy primary-* usage stays on-brand */
+  --color-primary-50: #f5f5f5;
+  --color-primary-100: #e5e5e5;
+  --color-primary-200: #d4d4d4;
+  --color-primary-300: #588ba8;
+  --color-primary-400: #e8452c;
+  --color-primary-500: #111111;
+  --color-primary-600: #111111;
+  --color-primary-700: #000000;
+  --color-primary-800: #111111;
+  --color-primary-900: #111111;
+
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
   --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 html {
@@ -32,13 +43,19 @@ html {
 
 body {
   font-family: var(--font-sans);
-  @apply bg-surface text-zinc-100 antialiased;
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
+  @apply antialiased;
   min-height: 100vh;
   padding-bottom: env(safe-area-inset-bottom);
 }
 
 #root {
   min-height: 100vh;
+}
+
+h1, h2, h3, .font-display {
+  font-family: var(--font-display);
 }
 
 button,
@@ -50,11 +67,11 @@ textarea {
 
 select,
 textarea {
-  @apply rounded-lg border border-border bg-surface-raised px-3 py-1.5 text-sm text-zinc-100;
-  @apply focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500/30;
+  @apply rounded-none border border-ink bg-surface px-3 py-2 text-sm text-ink;
+  @apply focus:border-accent-red focus:outline-none;
 }
 
 input[type="checkbox"],
 input[type="radio"] {
-  @apply accent-primary-500;
+  @apply accent-ink rounded-none;
 }

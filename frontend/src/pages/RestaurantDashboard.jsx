@@ -4,12 +4,14 @@ import * as orderApi from '../api/order'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { formatCurrency, getErrorMessage } from '../utils/constants'
+import Badge from '../components/Badge'
 import Button from '../components/Button'
 import Card from '../components/Card'
 import Input from '../components/Input'
 import Modal from '../components/Modal'
 import LoadingSpinner from '../components/LoadingSpinner'
 import RestaurantOnboarding from './RestaurantOnboarding'
+
 const FOOD_CATEGORIES = ['BREAD', 'MAIN_COURSE', 'INDIAN', 'CONTINENTAL', 'CHINESE', 'DESERT']
 const FOOD_TYPES = ['VEG', 'NON_VEG']
 
@@ -30,19 +32,8 @@ const TABS = [
 
 const ORDER_FLOW = ['PLACED', 'CONFIRMED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED']
 
-const STATUS_STYLES = {
-  PLACED: 'bg-amber-500/10 text-amber-400 border-amber-400/20',
-  CREATED: 'bg-amber-500/10 text-amber-400 border-amber-400/20',
-  PAYMENT_PENDING: 'bg-amber-500/10 text-amber-400 border-amber-400/20',
-  CONFIRMED: 'bg-emerald-500/10 text-emerald-400 border-emerald-400/20',
-  PREPARING: 'bg-sky-500/10 text-sky-400 border-sky-400/20',
-  OUT_FOR_DELIVERY: 'bg-violet-500/10 text-violet-400 border-violet-400/20',
-  DELIVERED: 'bg-emerald-500/10 text-emerald-400 border-emerald-400/20',
-  CANCELED: 'bg-rose-500/10 text-rose-400 border-rose-400/20',
-}
-
 export default function RestaurantDashboard() {
-  const { user, restaurant, refreshRestaurant, setRestaurant } = useAuth()
+  const { restaurant, refreshRestaurant, setRestaurant } = useAuth()
   const toast = useToast()
   const fetchedRef = useRef(false)
 
@@ -64,20 +55,20 @@ export default function RestaurantDashboard() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-white">{restaurant.name}</h1>
-        <p className="text-sm text-white/70">Owner dashboard</p>
+      <div className="border-b border-ink pb-4">
+        <p className="font-mono text-[11px] uppercase tracking-widest text-muted">// Owner Console</p>
+        <h1 className="font-display text-3xl font-semibold tracking-tight text-ink">{restaurant.name}</h1>
       </div>
 
-      <div className="flex gap-1 border-b border-border">
+      <div className="flex flex-wrap border-b border-ink">
         {TABS.map((t) => (
           <button
             key={t.key}
             onClick={() => setTab(t.key)}
-            className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ${
+            className={`-mb-px border border-b-0 px-5 py-2.5 font-mono text-xs font-medium uppercase tracking-widest transition-colors cursor-pointer ${
               tab === t.key
-                ? 'border-primary-500 text-primary-400'
-                : 'border-transparent text-muted hover:text-zinc-100'
+                ? 'border-ink bg-ink text-white'
+                : 'border-transparent text-muted hover:text-ink'
             }`}
           >
             {t.label}
@@ -85,24 +76,14 @@ export default function RestaurantDashboard() {
         ))}
       </div>
 
-      {tab === 'orders' && (
-        <OrdersTab restaurant={restaurant} toast={toast} />
-      )}
-      {tab === 'menu' && (
-        <MenuTab restaurant={restaurant} toast={toast} />
-      )}
+      {tab === 'orders' && <OrdersTab restaurant={restaurant} toast={toast} />}
+      {tab === 'menu' && <MenuTab restaurant={restaurant} toast={toast} />}
       {tab === 'details' && (
-        <DetailsTab
-          restaurant={restaurant}
-          setRestaurant={setRestaurant}
-          toast={toast}
-        />
+        <DetailsTab restaurant={restaurant} setRestaurant={setRestaurant} toast={toast} />
       )}
     </div>
   )
 }
-
-// ─── Orders Tab ───────────────────────────────────────────────────────────────
 
 function OrdersTab({ restaurant, toast }) {
   const [orders, setOrders] = useState([])
@@ -161,65 +142,59 @@ function OrdersTab({ restaurant, toast }) {
 
   if (loading) return <LoadingSpinner />
 
-  const active = orders.filter((o) => !['COMPLETED', 'CANCELLED'].includes(o.status))
-  const past = orders.filter((o) => ['COMPLETED', 'CANCELLED'].includes(o.status))
+  const active = orders.filter((o) => !['DELIVERED', 'COMPLETED', 'CANCELED', 'CANCELLED'].includes(o.status))
+  const past = orders.filter((o) => ['DELIVERED', 'COMPLETED', 'CANCELED', 'CANCELLED'].includes(o.status))
 
   return (
     <div className="space-y-6">
       <section>
-        <h2 className="mb-3 text-sm font-semibold text-white">
-          Active orders ({active.length})
+        <h2 className="mb-3 font-mono text-xs font-semibold uppercase tracking-widest text-muted">
+          // Active orders ({active.length})
         </h2>
         {active.length === 0 ? (
           <Card>
-            <p className="text-sm text-white/70">No active orders right now.</p>
+            <p className="text-sm text-muted">No active orders right now.</p>
           </Card>
         ) : (
-          <div className="space-y-3">
+          <div className="divide-y divide-ink border border-ink bg-surface">
             {active.map((order) => (
-              <Card key={order.orderId}>
+              <div key={order.orderId} className="p-5">
                 <div className="flex items-start justify-between">
                   <div>
-                    <div className="flex items-center gap-2">
-                      <p className="font-medium text-white">Order #{order.orderId}</p>
-                      <span
-                        className={`rounded-full border px-2 py-0.5 text-xs font-medium ${
-                          STATUS_STYLES[order.status] || 'bg-surface-overlay text-muted border border-border'
-                        }`}
-                      >
-                        {order.status}
-                      </span>
+                    <div className="flex items-center gap-2.5">
+                      <p className="font-mono text-sm font-semibold text-ink">ORDER #{order.orderId}</p>
+                      <Badge status={order.status} />
                     </div>
                     {order.expecetedTimeInMinutes && (
-                      <p className="text-xs text-white/60">
+                      <p className="mt-1 font-mono text-xs text-muted">
                         ETA: {order.expecetedTimeInMinutes} mins
                       </p>
                     )}
-                    <p className="text-xs text-white/60">
+                    <p className="mt-0.5 font-mono text-xs text-muted">
                       {new Date(order.createdTime).toLocaleTimeString()}
                     </p>
                   </div>
-                  <p className="font-semibold text-white">
+                  <p className="font-mono text-base font-bold text-ink">
                     {formatCurrency(order.totalAmt)}
                   </p>
                 </div>
 
-                <ul className="mt-3 space-y-1 border-t border-border pt-3 text-sm text-white/80">
+                <ul className="mt-3 space-y-1 border-t border-border pt-3 text-sm text-ink">
                   {order.orderItemDTO?.map((it) => (
                     <li key={it.orderItemId}>
-                      {it.quantity}× {it.name} — {formatCurrency(it.price)}
+                      {it.quantity}× {it.name} — <span className="font-mono">{formatCurrency(it.price)}</span>
                     </li>
                   ))}
                 </ul>
 
-                <div className="mt-3 flex gap-2">
+                <div className="mt-4 flex gap-2">
                   {nextStatus(order.status) && (
                     <Button
                       size="sm"
                       disabled={updatingId === order.orderId}
                       onClick={() => handleAdvance(order)}
                     >
-                      Mark {nextStatus(order.status).toLowerCase()}
+                      Mark {nextStatus(order.status).replace(/_/g, ' ').toLowerCase()} →
                     </Button>
                   )}
                   {order.status === 'PENDING' && (
@@ -233,7 +208,7 @@ function OrdersTab({ restaurant, toast }) {
                     </Button>
                   )}
                 </div>
-              </Card>
+              </div>
             ))}
           </div>
         )}
@@ -241,24 +216,20 @@ function OrdersTab({ restaurant, toast }) {
 
       {past.length > 0 && (
         <section>
-          <h2 className="mb-3 text-sm font-semibold text-white">Past orders</h2>
-          <div className="space-y-2">
+          <h2 className="mb-3 font-mono text-xs font-semibold uppercase tracking-widest text-muted">
+            // Past orders ({past.length})
+          </h2>
+          <div className="divide-y divide-ink border border-ink bg-surface">
             {past.map((order) => (
-              <Card key={order.orderId} className="flex items-center justify-between">
+              <div key={order.orderId} className="flex items-center justify-between p-4">
                 <div>
-                  <p className="font-medium text-white">Order #{order.orderId}</p>
-                  <p className="text-xs text-white/60">
+                  <p className="font-mono text-sm font-semibold text-ink">ORDER #{order.orderId}</p>
+                  <p className="font-mono text-xs text-muted">
                     {new Date(order.createdTime).toLocaleDateString()}
                   </p>
                 </div>
-                <span
-                  className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                    STATUS_STYLES[order.status]
-                  }`}
-                >
-                  {order.status}
-                </span>
-              </Card>
+                <Badge status={order.status} />
+              </div>
             ))}
           </div>
         </section>
@@ -266,8 +237,6 @@ function OrdersTab({ restaurant, toast }) {
     </div>
   )
 }
-
-// ─── Menu Tab ─────────────────────────────────────────────────────────────────
 
 function MenuTab({ restaurant, toast }) {
   const [menuItems, setMenuItems] = useState([])
@@ -305,11 +274,9 @@ function MenuTab({ restaurant, toast }) {
     }
     try {
       if (editingItemId) {
-        // FIXED: updateMenuItem(itemId, item) — no restId/userId, derived server-side
         await restaurantApi.updateMenuItem(editingItemId, payload)
         toast.success('Item updated')
       } else {
-        // FIXED: addMenuItem(restId, item) — no userId param
         await restaurantApi.addMenuItem(restaurant.restaurantId, payload)
         toast.success('Item added')
       }
@@ -326,7 +293,6 @@ function MenuTab({ restaurant, toast }) {
   const handleDeleteItem = async () => {
     setSaving(true)
     try {
-      // FIXED: deleteMenuItem(restId, itemId) — no userId param
       await restaurantApi.deleteMenuItem(restaurant.restaurantId, deleteItemId)
       toast.success('Item deleted')
       setDeleteItemId(null)
@@ -353,10 +319,10 @@ function MenuTab({ restaurant, toast }) {
   if (loading) return <LoadingSpinner />
 
   return (
-    <div>
-      <Card className="mb-4">
-        <h3 className="mb-3 text-sm font-semibold text-white">
-          {editingItemId ? 'Edit item' : 'Add item'}
+    <div className="space-y-6">
+      <Card className="bg-surface-raised">
+        <h3 className="mb-4 font-mono text-xs font-semibold uppercase tracking-widest text-ink">
+          {editingItemId ? '// Edit menu item' : '// Add menu item'}
         </h3>
         <form onSubmit={handleSaveItem} className="space-y-3">
           <Input
@@ -365,63 +331,64 @@ function MenuTab({ restaurant, toast }) {
             onChange={(e) => setItemForm({ ...itemForm, foodName: e.target.value })}
             required
           />
-          <Input
-            label="Price (₹)"
-            type="number"
-            min="0"
-            step="1"
-            value={itemForm.price}
-            onChange={(e) => setItemForm({ ...itemForm, price: e.target.value })}
-            required
-          />
-          <Input
-            label="Available quantity"
-            type="number"
-            min="0"
-            value={itemForm.availableQuantity}
-            onChange={(e) => setItemForm({ ...itemForm, availableQuantity: e.target.value })}
-            required
-          />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Input
+              label="Price (₹)"
+              type="number"
+              min="0"
+              step="1"
+              value={itemForm.price}
+              onChange={(e) => setItemForm({ ...itemForm, price: e.target.value })}
+              required
+            />
+            <Input
+              label="Available quantity"
+              type="number"
+              min="0"
+              value={itemForm.availableQuantity}
+              onChange={(e) => setItemForm({ ...itemForm, availableQuantity: e.target.value })}
+              required
+            />
+          </div>
           <div className="grid grid-cols-2 gap-3">
-  <div>
-    <label className="block text-sm font-medium text-white/90">Category</label>
-    <select
-      value={itemForm.foodCategory}
-      onChange={(e) => setItemForm({ ...itemForm, foodCategory: e.target.value })}
-      required
-      className="mt-1 w-full rounded-lg border border-border px-3 py-2 text-sm focus:border-primary-600 focus:outline-none focus:ring-1 focus:ring-primary-600"
-    >
-      <option value="" disabled>Select category</option>
-      {FOOD_CATEGORIES.map((c) => (
-        <option key={c} value={c}>{c.replace('_', ' ')}</option>
-      ))}
-    </select>
-  </div>
-  <div>
-    <label className="block text-sm font-medium text-white/90">Type</label>
-    <select
-      value={itemForm.foodType}
-      onChange={(e) => setItemForm({ ...itemForm, foodType: e.target.value })}
-      required
-      className="mt-1 w-full rounded-lg border border-border px-3 py-2 text-sm focus:border-primary-600 focus:outline-none focus:ring-1 focus:ring-primary-600"
-    >
-      <option value="" disabled>Select type</option>
-      {FOOD_TYPES.map((t) => (
-        <option key={t} value={t}>{t.replace('_', ' ')}</option>
-      ))}
-    </select>
-  </div>
-</div>
-          <label className="flex items-center gap-2 text-sm text-white/90">
+            <div>
+              <label className="block font-mono text-[11px] font-medium uppercase tracking-wider text-ink">Category</label>
+              <select
+                value={itemForm.foodCategory}
+                onChange={(e) => setItemForm({ ...itemForm, foodCategory: e.target.value })}
+                required
+                className="mt-1.5 min-h-11 w-full"
+              >
+                <option value="" disabled>Select category</option>
+                {FOOD_CATEGORIES.map((c) => (
+                  <option key={c} value={c}>{c.replace('_', ' ')}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block font-mono text-[11px] font-medium uppercase tracking-wider text-ink">Type</label>
+              <select
+                value={itemForm.foodType}
+                onChange={(e) => setItemForm({ ...itemForm, foodType: e.target.value })}
+                required
+                className="mt-1.5 min-h-11 w-full"
+              >
+                <option value="" disabled>Select type</option>
+                {FOOD_TYPES.map((t) => (
+                  <option key={t} value={t}>{t.replace('_', ' ')}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <label className="flex items-center gap-2 text-sm text-ink">
             <input
               type="checkbox"
               checked={itemForm.isAvailable}
               onChange={(e) => setItemForm({ ...itemForm, isAvailable: e.target.checked })}
-              className="rounded border-border"
             />
             Available
           </label>
-          <div className="flex gap-2">
+          <div className="flex gap-2 pt-2">
             <Button type="submit" size="sm" disabled={saving}>
               {editingItemId ? 'Update' : 'Add item'}
             </Button>
@@ -442,36 +409,38 @@ function MenuTab({ restaurant, toast }) {
         </form>
       </Card>
 
-      <div className="space-y-2">
-        {menuItems.map((item) => (
-          <Card key={item.menuItemId} className="flex items-center justify-between">
-            <div>
-              <div className="flex items-center gap-2">
-                <p className="font-medium text-white">{item.foodName}</p>
-                {!item.isAvailable && (
-                  <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs text-red-600">
-                    Unavailable
-                  </span>
-                )}
+      {menuItems.length > 0 && (
+        <div className="divide-y divide-ink border border-ink bg-surface">
+          {menuItems.map((item) => (
+            <div key={item.menuItemId} className="flex items-center justify-between p-4">
+              <div>
+                <div className="flex items-center gap-2">
+                  <p className="font-display font-semibold text-ink">{item.foodName}</p>
+                  {!item.isAvailable && (
+                    <span className="border border-accent-red px-2 py-0.5 font-mono text-[10px] uppercase text-accent-red">
+                      Unavailable
+                    </span>
+                  )}
+                </div>
+                <p className="mt-0.5 font-mono text-xs text-muted">
+                  {item.foodCategory} · {item.foodType} · STOCK: {item.availableQuantity}
+                </p>
+                <p className="mt-1 font-mono text-sm font-bold text-ink">
+                  {formatCurrency(item.price)}
+                </p>
               </div>
-              <p className="text-xs text-white/60">
-                {item.foodCategory} · {item.foodType} · Stock: {item.availableQuantity}
-              </p>
-              <p className="mt-1 text-sm font-semibold text-white">
-                {formatCurrency(item.price)}
-              </p>
+              <div className="flex gap-2">
+                <Button size="sm" variant="secondary" onClick={() => startEditItem(item)}>
+                  Edit
+                </Button>
+                <Button size="sm" variant="danger" onClick={() => setDeleteItemId(item.menuItemId)}>
+                  Delete
+                </Button>
+              </div>
             </div>
-            <div className="flex gap-2">
-              <Button size="sm" variant="secondary" onClick={() => startEditItem(item)}>
-                Edit
-              </Button>
-              <Button size="sm" variant="danger" onClick={() => setDeleteItemId(item.menuItemId)}>
-                Delete
-              </Button>
-            </div>
-          </Card>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
 
       <Modal
         open={!!deleteItemId}
@@ -487,8 +456,6 @@ function MenuTab({ restaurant, toast }) {
     </div>
   )
 }
-
-// ─── Details Tab ──────────────────────────────────────────────────────────────
 
 function DetailsTab({ restaurant, setRestaurant, toast }) {
   const [form, setForm] = useState({
@@ -512,10 +479,6 @@ function DetailsTab({ restaurant, setRestaurant, toast }) {
     e.preventDefault()
     setSaving(true)
     try {
-      // NOTE: RestaurantUpdateDTO (per types.js) only lists a flat `address: string`
-      // field, not a nested addressDTO with street/area/city/state/zipcode. If this
-      // doesn't persist, the backend RestaurantUpdateDTO/controller likely needs
-      // checking the same way PhoneDTO turned out to differ from the JSDoc guess.
       const payload = {
         name: form.name,
         description: form.description,
@@ -525,7 +488,6 @@ function DetailsTab({ restaurant, setRestaurant, toast }) {
           zipcode: Number(form.addressDTO.zipcode),
         },
       }
-      // FIXED: updateRestaurant(restId, restaurant) — no userId param
       const updated = await restaurantApi.updateRestaurant(restaurant.restaurantId, payload)
       setRestaurant(updated)
       toast.success('Restaurant updated')
@@ -544,15 +506,16 @@ function DetailsTab({ restaurant, setRestaurant, toast }) {
         <Input label="Cuisine" value={form.cuisine}
           onChange={(e) => setForm({ ...form, cuisine: e.target.value })} />
         <div>
-          <label className="block text-sm font-medium text-white/90">Description</label>
-          <textarea value={form.description}
+          <label className="block font-mono text-[11px] font-medium uppercase tracking-wider text-ink">Description</label>
+          <textarea
+            value={form.description}
             onChange={(e) => setForm({ ...form, description: e.target.value })}
             rows={3}
-            className="mt-1 w-full rounded-lg border border-border px-3 py-2 text-sm focus:border-primary-600 focus:outline-none focus:ring-1 focus:ring-primary-600"
+            className="mt-1.5 w-full"
           />
         </div>
 
-        <p className="pt-1 text-sm font-medium text-white/90">Address</p>
+        <p className="pt-2 font-mono text-xs font-semibold uppercase tracking-widest text-muted">// Address</p>
         <Input label="Street" value={form.addressDTO.street}
           onChange={(e) => setAddr('street', e.target.value)} required />
         <Input label="Area" value={form.addressDTO.area}

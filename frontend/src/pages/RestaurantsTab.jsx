@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
-import * as restaurantsApi from '../api/restaurant' // matches AuthContext's import path
+import * as restaurantsApi from '../api/restaurant'
 import * as adminApi from '../api/admin'
 import { useToast } from '../context/ToastContext'
-import { useAuth } from '../context/AuthContext'
 import { getErrorMessage } from '../utils/constants'
 import Button from '../components/Button'
 import Card from '../components/Card'
@@ -11,7 +10,6 @@ import EmptyState from '../components/EmptyState'
 
 export default function RestaurantsTab() {
   const toast = useToast()
-  const { user } = useAuth() // user.id — the acting admin
   const [restaurants, setRestaurants] = useState([])
   const [loading, setLoading] = useState(true)
   const [page, setPage] = useState(0)
@@ -42,7 +40,6 @@ export default function RestaurantsTab() {
   const handleDelete = async (restId) => {
     if (!window.confirm('Delete this restaurant? This cannot be undone.')) return
     try {
-      // FIXED: deleteRestaurant(restId) — no userId param
       await restaurantsApi.deleteRestaurant(restId)
       toast.success('Restaurant deleted')
       if (expandedId === restId) setExpandedId(null)
@@ -53,21 +50,19 @@ export default function RestaurantsTab() {
   }
 
   return (
-    <div>
-      <div className="mb-4 flex items-center justify-between">
-        <h2 className="text-lg font-semibold text-white">All restaurants</h2>
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <h2 className="font-display text-lg font-semibold text-ink">All restaurants</h2>
         <Button size="sm" onClick={() => setShowAddForm((s) => !s)}>
           {showAddForm ? 'Cancel' : '+ Add restaurant'}
         </Button>
       </div>
 
       {showAddForm && (
-        <div className="mb-4">
-          <AddRestaurantForm
-            onCreated={() => { setShowAddForm(false); load() }}
-            toast={toast}
-          />
-        </div>
+        <AddRestaurantForm
+          onCreated={() => { setShowAddForm(false); load() }}
+          toast={toast}
+        />
       )}
 
       {loading ? (
@@ -75,22 +70,22 @@ export default function RestaurantsTab() {
       ) : restaurants.length === 0 ? (
         <EmptyState title="No restaurants found" description="Nothing here yet." />
       ) : (
-        <div className="space-y-2">
+        <div className="divide-y divide-ink border border-ink bg-surface">
           {restaurants.map((rest) => (
-            <Card key={rest.restaurantId} className="p-0 overflow-hidden">
+            <div key={rest.restaurantId}>
               <button
                 onClick={() => toggleExpand(rest.restaurantId)}
-                className="flex w-full items-center justify-between px-4 py-3 text-left hover:bg-surface-overlay"
+                className="flex w-full items-center justify-between px-4 py-3.5 text-left transition-colors hover:bg-surface-raised cursor-pointer"
               >
                 <div>
-                  <p className="font-medium text-white">{rest.name}</p>
-                  <p className="text-sm text-white/70">{rest.cuisine}</p>
+                  <p className="font-display font-semibold text-ink">{rest.name}</p>
+                  <p className="font-mono text-xs text-muted">{rest.cuisine}</p>
                 </div>
                 <div className="flex items-center gap-3">
-                  <span className="text-sm text-white/80">
-                    {rest.rating != null ? `★ ${rest.rating.toFixed(1)}` : 'No rating'}
+                  <span className="font-mono text-xs text-ink">
+                    {rest.rating != null ? `★ ${rest.rating.toFixed(1)}` : 'NEW'}
                   </span>
-                  <span className="text-white/60">{expandedId === rest.restaurantId ? '▲' : '▼'}</span>
+                  <span className="font-mono text-xs text-muted">{expandedId === rest.restaurantId ? '[-]' : '[+]'}</span>
                 </div>
               </button>
 
@@ -102,32 +97,32 @@ export default function RestaurantsTab() {
                   toast={toast}
                 />
               )}
-            </Card>
+            </div>
           ))}
         </div>
       )}
 
-      <div className="mt-6 flex justify-center gap-3">
-        <button
+      <div className="flex justify-center gap-3 pt-2">
+        <Button
+          variant="secondary"
+          size="sm"
           disabled={page === 0}
           onClick={() => { setPage((p) => p - 1); setExpandedId(null) }}
-          className="rounded-lg border border-border px-4 py-2 text-sm disabled:opacity-50"
         >
-          Previous
-        </button>
-        <button
+          ← Previous
+        </Button>
+        <Button
+          variant="secondary"
+          size="sm"
           disabled={restaurants.length < size}
           onClick={() => { setPage((p) => p + 1); setExpandedId(null) }}
-          className="rounded-lg border border-border px-4 py-2 text-sm disabled:opacity-50"
         >
-          Next
-        </button>
+          Next →
+        </Button>
       </div>
     </div>
   )
 }
-
-// ─── Add restaurant form ───────────────────────────────────────────────────
 
 function AddRestaurantForm({ onCreated, toast }) {
   const [owners, setOwners] = useState([])
@@ -142,7 +137,6 @@ function AddRestaurantForm({ onCreated, toast }) {
   })
 
   useEffect(() => {
-    // FIXED: getAllUsers lives in admin.js, not users.js
     adminApi.getAllUsers({ page: 0, size: 100, dir: 'asc', sort: 'userId', role: 'RESTAURANT_OWNER' })
       .then(setOwners)
       .catch((err) => toast.error(getErrorMessage(err)))
@@ -166,8 +160,6 @@ function AddRestaurantForm({ onCreated, toast }) {
           zipcode: form.restaurantAddressDTO.zipcode ? Number(form.restaurantAddressDTO.zipcode) : null,
         },
       }
-      // FIXED: addRestaurant(ownerId, restaurant) — no adminId param;
-      // admin identity comes from the session, only the target owner is passed
       await restaurantsApi.addRestaurant(form.ownerId, payload)
       toast.success('Restaurant created')
       onCreated()
@@ -179,15 +171,15 @@ function AddRestaurantForm({ onCreated, toast }) {
   }
 
   return (
-    <Card>
-      <h3 className="mb-3 text-sm font-semibold text-white">New restaurant</h3>
+    <Card className="bg-surface-raised">
+      <h3 className="mb-4 font-mono text-xs font-semibold uppercase tracking-widest text-ink">// New restaurant</h3>
       <form onSubmit={handleSubmit} className="space-y-3">
         <div>
-          <label className="block text-xs font-medium text-white/80">Owner</label>
+          <label className="block font-mono text-[11px] uppercase tracking-wider text-ink">Owner</label>
           <select
             value={form.ownerId}
             onChange={(e) => setForm({ ...form, ownerId: e.target.value })}
-            className="mt-1 w-full rounded-lg border border-border px-3 py-1.5 text-sm"
+            className="mt-1 w-full"
             disabled={ownersLoading}
             required
           >
@@ -197,80 +189,80 @@ function AddRestaurantForm({ onCreated, toast }) {
             ))}
           </select>
           {!ownersLoading && owners.length === 0 && (
-            <p className="mt-1 text-xs text-amber-600">No RESTAURANT_OWNER users found — create one first.</p>
+            <p className="mt-1 text-xs text-accent-red">No RESTAURANT_OWNER users found — create one first.</p>
           )}
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-white/80">Name</label>
+          <label className="block font-mono text-[11px] uppercase tracking-wider text-ink">Name</label>
           <input
             value={form.name}
             onChange={(e) => setForm({ ...form, name: e.target.value })}
-            className="mt-1 w-full rounded-lg border border-border px-3 py-1.5 text-sm"
+            className="mt-1 w-full rounded-none border border-ink bg-surface px-3 py-2 text-sm text-ink"
             required
           />
         </div>
         <div>
-          <label className="block text-xs font-medium text-white/80">Cuisine</label>
+          <label className="block font-mono text-[11px] uppercase tracking-wider text-ink">Cuisine</label>
           <input
             value={form.cuisine}
             onChange={(e) => setForm({ ...form, cuisine: e.target.value })}
-            className="mt-1 w-full rounded-lg border border-border px-3 py-1.5 text-sm"
+            className="mt-1 w-full rounded-none border border-ink bg-surface px-3 py-2 text-sm text-ink"
           />
         </div>
         <div>
-          <label className="block text-xs font-medium text-white/80">Description</label>
+          <label className="block font-mono text-[11px] uppercase tracking-wider text-ink">Description</label>
           <textarea
             value={form.description}
             onChange={(e) => setForm({ ...form, description: e.target.value })}
-            className="mt-1 w-full rounded-lg border border-border px-3 py-1.5 text-sm"
+            className="mt-1 w-full"
             rows={2}
           />
         </div>
 
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs font-medium text-white/80">Street</label>
+            <label className="block font-mono text-[11px] uppercase tracking-wider text-ink">Street</label>
             <input
               value={form.restaurantAddressDTO.street}
               onChange={(e) => setForm({ ...form, restaurantAddressDTO: { ...form.restaurantAddressDTO, street: e.target.value } })}
-              className="mt-1 w-full rounded-lg border border-border px-3 py-1.5 text-sm"
+              className="mt-1 w-full rounded-none border border-ink bg-surface px-3 py-2 text-sm text-ink"
               required
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-white/80">Area</label>
+            <label className="block font-mono text-[11px] uppercase tracking-wider text-ink">Area</label>
             <input
               value={form.restaurantAddressDTO.area}
               onChange={(e) => setForm({ ...form, restaurantAddressDTO: { ...form.restaurantAddressDTO, area: e.target.value } })}
-              className="mt-1 w-full rounded-lg border border-border px-3 py-1.5 text-sm"
+              className="mt-1 w-full rounded-none border border-ink bg-surface px-3 py-2 text-sm text-ink"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-white/80">City</label>
+            <label className="block font-mono text-[11px] uppercase tracking-wider text-ink">City</label>
             <input
               value={form.restaurantAddressDTO.city}
               onChange={(e) => setForm({ ...form, restaurantAddressDTO: { ...form.restaurantAddressDTO, city: e.target.value } })}
-              className="mt-1 w-full rounded-lg border border-border px-3 py-1.5 text-sm"
+              className="mt-1 w-full rounded-none border border-ink bg-surface px-3 py-2 text-sm text-ink"
               required
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-white/80">State</label>
+            <label className="block font-mono text-[11px] uppercase tracking-wider text-ink">State</label>
             <input
               value={form.restaurantAddressDTO.state}
               onChange={(e) => setForm({ ...form, restaurantAddressDTO: { ...form.restaurantAddressDTO, state: e.target.value } })}
-              className="mt-1 w-full rounded-lg border border-border px-3 py-1.5 text-sm"
+              className="mt-1 w-full rounded-none border border-ink bg-surface px-3 py-2 text-sm text-ink"
               required
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-white/80">Zipcode</label>
+            <label className="block font-mono text-[11px] uppercase tracking-wider text-ink">Zipcode</label>
             <input
               type="number"
               value={form.restaurantAddressDTO.zipcode}
               onChange={(e) => setForm({ ...form, restaurantAddressDTO: { ...form.restaurantAddressDTO, zipcode: e.target.value } })}
-              className="mt-1 w-full rounded-lg border border-border px-3 py-1.5 text-sm"
+              className="mt-1 w-full rounded-none border border-ink bg-surface px-3 py-2 text-sm text-ink"
               min={100000}
               max={999999}
               required
@@ -285,8 +277,6 @@ function AddRestaurantForm({ onCreated, toast }) {
     </Card>
   )
 }
-
-// ─── Expanded restaurant detail: edit info + delete ───────────────────────
 
 function RestaurantDetailPanel({ restaurant, onUpdated, onDelete, toast }) {
   const existingAddress = restaurant.restaurantAddressDTO || restaurant.addressDTO || {}
@@ -316,7 +306,6 @@ function RestaurantDetailPanel({ restaurant, onUpdated, onDelete, toast }) {
           zipcode: form.addressDTO.zipcode ? Number(form.addressDTO.zipcode) : null,
         },
       }
-      // FIXED: updateRestaurant(restId, restaurant) — no adminUserId param
       await restaurantsApi.updateRestaurant(restaurant.restaurantId, payload)
       toast.success('Restaurant updated')
       onUpdated()
@@ -328,77 +317,77 @@ function RestaurantDetailPanel({ restaurant, onUpdated, onDelete, toast }) {
   }
 
   return (
-    <div className="border-t border-border bg-surface px-4 py-4">
+    <div className="border-t border-ink bg-surface-raised px-5 py-5">
       <form onSubmit={handleSave} className="space-y-3">
         <div>
-          <label className="block text-xs font-medium text-white/80">Name</label>
+          <label className="block font-mono text-[11px] uppercase tracking-wider text-ink">Name</label>
           <input
             value={form.name}
             onChange={(e) => setForm({ ...form, name: e.target.value })}
-            className="mt-1 w-full rounded-lg border border-border px-3 py-1.5 text-sm"
+            className="mt-1 w-full rounded-none border border-ink bg-surface px-3 py-2 text-sm text-ink"
             required
           />
         </div>
         <div>
-          <label className="block text-xs font-medium text-white/80">Cuisine</label>
+          <label className="block font-mono text-[11px] uppercase tracking-wider text-ink">Cuisine</label>
           <input
             value={form.cuisine}
             onChange={(e) => setForm({ ...form, cuisine: e.target.value })}
-            className="mt-1 w-full rounded-lg border border-border px-3 py-1.5 text-sm"
+            className="mt-1 w-full rounded-none border border-ink bg-surface px-3 py-2 text-sm text-ink"
           />
         </div>
         <div>
-          <label className="block text-xs font-medium text-white/80">Description</label>
+          <label className="block font-mono text-[11px] uppercase tracking-wider text-ink">Description</label>
           <textarea
             value={form.description}
             onChange={(e) => setForm({ ...form, description: e.target.value })}
-            className="mt-1 w-full rounded-lg border border-border px-3 py-1.5 text-sm"
+            className="mt-1 w-full"
             rows={2}
           />
         </div>
 
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs font-medium text-white/80">Street</label>
+            <label className="block font-mono text-[11px] uppercase tracking-wider text-ink">Street</label>
             <input
               value={form.addressDTO.street}
               onChange={(e) => setForm({ ...form, addressDTO: { ...form.addressDTO, street: e.target.value } })}
-              className="mt-1 w-full rounded-lg border border-border px-3 py-1.5 text-sm"
+              className="mt-1 w-full rounded-none border border-ink bg-surface px-3 py-2 text-sm text-ink"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-white/80">Area</label>
+            <label className="block font-mono text-[11px] uppercase tracking-wider text-ink">Area</label>
             <input
               value={form.addressDTO.area}
               onChange={(e) => setForm({ ...form, addressDTO: { ...form.addressDTO, area: e.target.value } })}
-              className="mt-1 w-full rounded-lg border border-border px-3 py-1.5 text-sm"
+              className="mt-1 w-full rounded-none border border-ink bg-surface px-3 py-2 text-sm text-ink"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-white/80">City</label>
+            <label className="block font-mono text-[11px] uppercase tracking-wider text-ink">City</label>
             <input
               value={form.addressDTO.city}
               onChange={(e) => setForm({ ...form, addressDTO: { ...form.addressDTO, city: e.target.value } })}
-              className="mt-1 w-full rounded-lg border border-border px-3 py-1.5 text-sm"
+              className="mt-1 w-full rounded-none border border-ink bg-surface px-3 py-2 text-sm text-ink"
               required
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-white/80">State</label>
+            <label className="block font-mono text-[11px] uppercase tracking-wider text-ink">State</label>
             <input
               value={form.addressDTO.state}
               onChange={(e) => setForm({ ...form, addressDTO: { ...form.addressDTO, state: e.target.value } })}
-              className="mt-1 w-full rounded-lg border border-border px-3 py-1.5 text-sm"
+              className="mt-1 w-full rounded-none border border-ink bg-surface px-3 py-2 text-sm text-ink"
               required
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-white/80">Zipcode</label>
+            <label className="block font-mono text-[11px] uppercase tracking-wider text-ink">Zipcode</label>
             <input
               type="number"
               value={form.addressDTO.zipcode}
               onChange={(e) => setForm({ ...form, addressDTO: { ...form.addressDTO, zipcode: e.target.value } })}
-              className="mt-1 w-full rounded-lg border border-border px-3 py-1.5 text-sm"
+              className="mt-1 w-full rounded-none border border-ink bg-surface px-3 py-2 text-sm text-ink"
               min={100000}
               max={999999}
               required
@@ -410,13 +399,9 @@ function RestaurantDetailPanel({ restaurant, onUpdated, onDelete, toast }) {
           <Button type="submit" size="sm" disabled={saving}>
             {saving ? 'Saving…' : 'Save changes'}
           </Button>
-          <button
-            type="button"
-            onClick={onDelete}
-            className="text-sm font-medium text-red-600 hover:text-red-700"
-          >
+          <Button type="button" size="sm" variant="danger" onClick={onDelete}>
             Delete restaurant
-          </button>
+          </Button>
         </div>
       </form>
     </div>

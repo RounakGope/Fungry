@@ -15,10 +15,12 @@ import com.stripe.model.PaymentIntent;
 import com.stripe.net.RequestOptions;
 import com.stripe.net.Webhook;
 import com.stripe.param.PaymentIntentCreateParams;
+import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -40,6 +42,15 @@ public class PaymentController {
 
     private final Logger log = LoggerFactory.getLogger(PaymentController.class);
     private final OrderRepository orderRepository;
+
+    @Autowired(required = false)
+    private MeterRegistry meterRegistry;
+
+    private void recordWebhookMetric(String eventType, String result) {
+        if (meterRegistry != null) {
+            meterRegistry.counter("fungry.stripe.webhook", "event", eventType, "result", result).increment();
+        }
+    }
 
     @Value("${stripe.webhook.secret}")
     private String webhookSecret;
@@ -129,6 +140,7 @@ public class PaymentController {
         try {
             event = Webhook.constructEvent(payload, sigHeader, webhookSecret);
         } catch (SignatureVerificationException e) {
+            recordWebhookMetric("unknown", "invalid_signature");
             log.warn("Invalid Stripe webhook signature");
             return ResponseEntity.badRequest().body("Invalid signature");
         }
@@ -172,10 +184,12 @@ public class PaymentController {
                 .orElseThrow(() -> new ResourceNotFoundException("No order for this intent"));
 
         if (order.getPaymentStatus() == PaymentStatus.SUCCESS) {
+            recordWebhookMetric("payment_intent.succeeded", "duplicate");
             log.info("Order {} already confirmed, ignoring duplicate webhook", order.getOrderId());
             return;
         }
         if (order.getStatus() != OrderStatus.CREATED) {
+            recordWebhookMetric("payment_intent.succeeded", "ignored_status");
             log.error("Payment succeeded for order {} but it is in status {} — needs manual refund review",
                     order.getOrderId(), order.getStatus());
             return;
@@ -184,6 +198,7 @@ public class PaymentController {
         order.setStatus(OrderStatus.CONFIRMED);
         order.setPaymentStatus(PaymentStatus.SUCCESS);
         orderRepository.save(order);
+        recordWebhookMetric("payment_intent.succeeded", "confirmed");
         log.info("Order {} confirmed via Stripe webhook", order.getOrderId());
     }
 
@@ -193,6 +208,7 @@ public class PaymentController {
                 .orElseThrow(() -> new ResourceNotFoundException("No order for this intent"));
 
         if (order.getPaymentStatus() == PaymentStatus.SUCCESS || order.getStatus() != OrderStatus.CREATED) {
+            recordWebhookMetric("payment_intent.payment_failed", "ignored_out_of_order");
             log.info("Ignoring out-of-order payment_intent.payment_failed for order {} (status={}, paymentStatus={})",
                     order.getOrderId(), order.getStatus(), order.getPaymentStatus());
             return;
@@ -200,6 +216,7 @@ public class PaymentController {
 
         order.setPaymentStatus(PaymentStatus.FAILED);
         orderRepository.save(order);
+        recordWebhookMetric("payment_intent.payment_failed", "failed");
         log.warn("Payment failed for order {}", order.getOrderId());
     }
 

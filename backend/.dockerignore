@@ -1,0 +1,9 @@
+# Prevent local build artifacts, IDE files, and secrets from entering the Docker image
+target/
+.idea/
+.junie/
+*.iml
+*.log
+.env
+.env.*
+src/main/resources/application-secrets.properties

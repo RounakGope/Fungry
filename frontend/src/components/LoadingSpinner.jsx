@@ -1,8 +1,12 @@
 export default function LoadingSpinner({ label = 'Loading...' }) {
   return (
     <div className="flex flex-col items-center justify-center gap-3 py-16">
-      <div className="h-8 w-8 rounded-full border-2 border-border border-t-primary-500 animate-spin" />
-      <span className="text-sm text-muted">{label}</span>
+      <div className="flex items-center gap-1.5">
+        <span className="h-2.5 w-2.5 bg-ink animate-pulse" />
+        <span className="h-2.5 w-2.5 bg-accent-blue animate-pulse [animation-delay:150ms]" />
+        <span className="h-2.5 w-2.5 bg-accent-red animate-pulse [animation-delay:300ms]" />
+      </div>
+      <span className="font-mono text-xs uppercase tracking-widest text-muted">{label}</span>
     </div>
   )
 }

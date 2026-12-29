@@ -1,7 +1,9 @@
 package com.fung.fungry.Configuration;
 
 import com.fasterxml.jackson.annotation.JsonAutoDetect;
+import io.micrometer.core.instrument.MeterRegistry;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.CachingConfigurer;
@@ -26,6 +28,20 @@ import java.time.Duration;
 @Configuration
 @EnableCaching
 public class RedisConfig implements CachingConfigurer {
+    private final ObjectProvider<MeterRegistry> meterRegistryProvider;
+
+    public RedisConfig(ObjectProvider<MeterRegistry> meterRegistryProvider) {
+        this.meterRegistryProvider = meterRegistryProvider;
+    }
+
+    private void recordCacheError(String operation, Cache cache) {
+        MeterRegistry registry = meterRegistryProvider.getIfAvailable();
+        if (registry != null) {
+            registry.counter("fungry.redis.cache.errors",
+                    "operation", operation,
+                    "cache", cache != null ? cache.getName() : "unknown").increment();
+        }
+    }
     private JsonMapper buildRedisJsonMapper() {
         PolymorphicTypeValidator typeValidator = BasicPolymorphicTypeValidator.builder()
                 .allowIfSubType("com.fung.fungry.Model")
@@ -84,21 +100,25 @@ public class RedisConfig implements CachingConfigurer {
         return new CacheErrorHandler() {
             @Override
             public void handleCacheGetError(RuntimeException e, Cache cache, Object key) {
+                recordCacheError("get", cache);
                 log.warn("Cache GET failed for {}::{} - serving from database: {}", cache.getName(), key, e.getMessage());
             }
 
             @Override
             public void handleCachePutError(RuntimeException e, Cache cache, Object key, Object value) {
+                recordCacheError("put", cache);
                 log.warn("Cache PUT failed for {}::{}: {}", cache.getName(), key, e.getMessage());
             }
 
             @Override
             public void handleCacheEvictError(RuntimeException e, Cache cache, Object key) {
+                recordCacheError("evict", cache);
                 log.warn("Cache EVICT failed for {}::{}: {}", cache.getName(), key, e.getMessage());
             }
 
             @Override
             public void handleCacheClearError(RuntimeException e, Cache cache) {
+                recordCacheError("clear", cache);
                 log.warn("Cache CLEAR failed for {}: {}", cache.getName(), e.getMessage());
             }
         };

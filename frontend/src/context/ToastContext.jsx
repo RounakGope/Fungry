@@ -29,14 +29,17 @@ export function ToastProvider({ children }) {
         {toasts.map((toast) => (
           <div
             key={toast.id}
-            className={`min-w-64 rounded-lg border px-4 py-3 text-sm ${
+            className={`min-w-64 rounded-none border border-ink bg-surface px-4 py-3 text-sm text-ink ${
               toast.type === 'error'
-                ? 'border-red-500/30 bg-surface-overlay text-red-400'
+                ? 'border-l-4 border-l-accent-red'
                 : toast.type === 'success'
-                  ? 'border-primary-500/30 bg-surface-overlay text-primary-400'
-                  : 'border-border bg-surface-overlay text-zinc-100'
+                  ? 'border-l-4 border-l-ink'
+                  : 'border-l-4 border-l-accent-blue'
             }`}
           >
+            <span className="mr-2 font-mono text-[10px] font-semibold uppercase tracking-widest text-muted">
+              {toast.type === 'error' ? 'ERR' : toast.type === 'success' ? 'OK' : 'INFO'}
+            </span>
             {toast.message}
           </div>
         ))}

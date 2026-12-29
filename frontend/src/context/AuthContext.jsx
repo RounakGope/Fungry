@@ -68,10 +68,15 @@ export function AuthProvider({ children }) {
   }, [clearAuth, navigate])
 
   const login = async (credentials) => {
-    const userData = await authApi.login(credentials)
-    setUser(userData)
-    const userRole = await fetchRoleAndRestaurant(userData)
-    return { user: userData, role: userRole }
+    try {
+      const userData = await authApi.login(credentials)
+      const userRole = await fetchRoleAndRestaurant(userData)
+      setUser(userData)
+      return { user: userData, role: userRole }
+    } catch (err) {
+      clearAuth()
+      throw err
+    }
   }
 
   const logout = async () => {

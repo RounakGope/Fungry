@@ -55,47 +55,68 @@ export default function Cart() {
       <EmptyState
         title="Your cart is empty"
         description="Browse restaurants and add items to get started."
-        action={<Button onClick={() => navigate('/')}>Browse restaurants</Button>}
+        action={<Button onClick={() => navigate('/')}>Browse restaurants ↗</Button>}
       />
     )
   }
 
   return (
-    <div>
-      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-2xl font-semibold tracking-tight text-zinc-50">Cart</h1>
-        <Button variant="danger" size="sm" className="w-full sm:w-auto" onClick={() => setClearOpen(true)}>Clear cart</Button>
-      </div>
-
-      <div className="space-y-3">
-        {items.map((item) => (
-          <Card key={item.cartItemId} className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h3 className="font-medium text-zinc-50">{item.itemName}</h3>
-              <p className="mt-1 text-sm text-muted">Qty: {item.quantity}</p>
-              {item.price != null && (
-                <p className="mt-1 text-sm font-medium text-zinc-200">
-                  {formatCurrency(item.price * item.quantity)}
-                </p>
-              )}
-            </div>
-            <div className="flex items-center gap-2">
-              <Button size="sm" variant="secondary" className="flex-1 sm:flex-none" onClick={() => handleIncrease(item.cartItemId)}>+</Button>
-              <Button size="sm" variant="danger" className="flex-1 sm:flex-none" onClick={() => handleRemove(item.cartItemId)}>Remove</Button>
-            </div>
-          </Card>
-        ))}
-      </div>
-
-      <Card className="mt-6 p-4 sm:p-5">
-        <div className="flex items-center justify-between">
-          <span className="text-base font-semibold text-zinc-50">Total</span>
-          <span className="text-lg font-bold text-zinc-50">{formatCurrency(total)}</span>
+    <div className="space-y-6">
+      <div className="flex flex-col gap-3 border-b border-ink pb-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="font-mono text-[11px] uppercase tracking-widest text-muted">// Active order tray</p>
+          <h1 className="font-display text-3xl font-semibold tracking-tight text-ink">
+            Cart{cart?.restaurantName ? ` — ${cart.restaurantName}` : ''}
+          </h1>
         </div>
-        <Button className="mt-4 w-full" onClick={() => navigate('/checkout')}>
-          Proceed to checkout
+        <Button variant="danger" size="sm" className="w-full sm:w-auto" onClick={() => setClearOpen(true)}>
+          Clear cart
         </Button>
-      </Card>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-12">
+        <div className="divide-y divide-ink border border-ink bg-surface lg:col-span-8">
+          {items.map((item) => (
+            <div
+              key={item.cartItemId}
+              className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div>
+                <h3 className="font-display text-base font-semibold text-ink">{item.itemName}</h3>
+                <p className="mt-1 font-mono text-xs uppercase tracking-wider text-muted">
+                  Qty: {item.quantity}
+                </p>
+                {item.price != null && (
+                  <p className="mt-1.5 font-mono text-sm font-semibold text-ink">
+                    {formatCurrency(item.price * item.quantity)}
+                  </p>
+                )}
+              </div>
+              <div className="flex items-center gap-2">
+                <Button size="sm" variant="secondary" className="flex-1 sm:flex-none" onClick={() => handleIncrease(item.cartItemId)}>
+                  +1
+                </Button>
+                <Button size="sm" variant="danger" className="flex-1 sm:flex-none" onClick={() => handleRemove(item.cartItemId)}>
+                  Remove
+                </Button>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="lg:col-span-4">
+          <Card className="bg-surface-raised">
+            <p className="font-mono text-[11px] uppercase tracking-widest text-muted">// Summary</p>
+            <div className="mt-4 flex items-center justify-between border-b border-ink pb-4">
+              <span className="text-sm font-medium text-ink">Order total</span>
+              <span className="font-mono text-xl font-bold text-ink">{formatCurrency(total)}</span>
+            </div>
+            <Button className="mt-5 w-full" onClick={() => navigate('/checkout')}>
+              Proceed to checkout ↗
+            </Button>
+          </Card>
+        </div>
+      </div>
 
       <Modal
         open={clearOpen}

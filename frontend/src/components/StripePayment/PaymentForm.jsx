@@ -15,7 +15,6 @@ export default function PaymentForm({ orderId, onConfirmed }) {
   const confirmedRef = useRef(false)
   const submittingRef = useRef(false)
 
-  // Navigate away in an effect, never during render, and only once.
   useEffect(() => {
     if (pollStatus === 'CONFIRMED' && !confirmedRef.current) {
       confirmedRef.current = true
@@ -34,17 +33,14 @@ export default function PaymentForm({ orderId, onConfirmed }) {
     try {
       const { error, paymentIntent } = await stripe.confirmPayment({
         elements,
-        redirect: 'if_required', // stays inline — backend disabled redirect-based methods anyway
+        redirect: 'if_required',
       })
 
       if (error) {
-        // Card declined, insufficient funds, etc. User can retry — same Elements instance.
         setErrorMsg(error.message)
         return
       }
 
-      // paymentIntent.status here is Stripe's client-side view.
-      // It does NOT mean the order is confirmed — only the webhook confirms that.
       if (paymentIntent?.status === 'succeeded' || paymentIntent?.status === 'processing') {
         setWaitingOnWebhook(true)
       }
@@ -57,19 +53,19 @@ export default function PaymentForm({ orderId, onConfirmed }) {
   if (waitingOnWebhook) {
     if (pollStatus === 'timeout') {
       return (
-        <p className="text-zinc-300">
+        <p className="text-sm text-ink">
           Payment received — confirming your order is taking longer than usual.
           We'll update your order status shortly.
         </p>
       )
     }
-    return <p className="text-zinc-300">Payment received, confirming your order…</p>
+    return <p className="font-mono text-xs uppercase tracking-wider text-ink">Payment received, confirming your order…</p>
   }
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <PaymentElement />
-      {errorMsg && <p className="text-sm text-red-400">{errorMsg}</p>}
+      {errorMsg && <p className="text-sm text-accent-red">{errorMsg}</p>}
       <Button type="submit" className="w-full" disabled={!stripe || submitting}>
         {submitting ? 'Processing…' : 'Pay now'}
       </Button>

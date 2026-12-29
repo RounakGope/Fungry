@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import * as orderApi from '../api/order'
 import { useToast } from '../context/ToastContext'
 import { CANCELABLE_STATUSES, formatCurrency, formatDate, getErrorMessage } from '../utils/constants'
@@ -48,11 +48,6 @@ export default function OrderDetail() {
   }, [orderId])
 
   const canCancel = order && CANCELABLE_STATUSES.includes(order.status)
-
-  // Order was created with online payment but the webhook hasn't confirmed it yet.
-  // Cancelling here would mark the order cancelled without triggering a refund,
-  // since PaymentStatus is still PENDING even though Stripe may have already
-  // captured the charge — the backend only refunds when PaymentStatus is SUCCESS.
   const isPaymentProcessing = order?.paymentMode === 'ONLINE' && order?.paymentStatus === 'PENDING'
 
   const handleCancel = async () => {
@@ -72,42 +67,50 @@ export default function OrderDetail() {
   if (loading) return <LoadingSpinner />
 
   if (!order) {
-    return <p className="text-sm text-white/70">Order not found.</p>
+    return <p className="text-sm text-muted">Order not found.</p>
   }
 
   return (
-    <div className="max-w-2xl">
-      <div className="mb-6 flex items-start justify-between">
+    <div className="max-w-2xl space-y-6">
+      <div>
+        <Link
+          to="/orders"
+          className="inline-block font-mono text-xs uppercase tracking-widest text-muted hover:text-ink"
+        >
+          ← Back to orders
+        </Link>
+      </div>
+
+      <div className="flex items-start justify-between border-b border-ink pb-4">
         <div>
-          <h1 className="text-2xl font-bold text-white">Order #{order.orderId}</h1>
-          <p className="mt-1 text-sm text-white/70">{formatDate(order.createdTime)}</p>
+          <p className="font-mono text-[11px] uppercase tracking-widest text-muted">// Receipt</p>
+          <h1 className="font-display text-3xl font-semibold tracking-tight text-ink">Order #{order.orderId}</h1>
+          <p className="mt-1 font-mono text-xs text-muted">{formatDate(order.createdTime)}</p>
         </div>
         <Badge status={order.status} />
       </div>
 
       {isPaymentProcessing && (
-        <Card className="mb-4 border-amber-500/40 bg-amber-500/10">
-          <p className="text-sm text-amber-200">
-            Confirming your payment — this usually takes a few seconds. The page will update automatically.
-          </p>
-        </Card>
+        <div className="border border-ink border-l-4 border-l-accent-blue bg-accent-ice/50 p-4 text-sm text-ink">
+          Confirming your payment — this usually takes a few seconds. The page will update automatically.
+        </div>
       )}
 
-      <Card className="mb-4">
+      <Card>
         <div className="flex justify-between text-sm">
-          <span className="text-white/70">Total</span>
-          <span className="font-semibold text-white">{formatCurrency(amount)}</span>
+          <span className="font-mono text-xs uppercase tracking-wider text-muted">Total</span>
+          <span className="font-mono font-bold text-ink">{formatCurrency(amount)}</span>
         </div>
         {order.restaurantName && (
-          <div className="mt-3 flex justify-between text-sm">
-            <span className="text-white/70">Restaurant</span>
-            <span className="text-white">{order.restaurantName}</span>
+          <div className="mt-3 flex justify-between border-t border-border pt-3 text-sm">
+            <span className="font-mono text-xs uppercase tracking-wider text-muted">Restaurant</span>
+            <span className="font-medium text-ink">{order.restaurantName}</span>
           </div>
         )}
         {order.paymentMode && (
-          <div className="mt-3 flex justify-between text-sm">
-            <span className="text-white/70">Payment</span>
-            <span className="text-white">
+          <div className="mt-3 flex justify-between border-t border-border pt-3 text-sm">
+            <span className="font-mono text-xs uppercase tracking-wider text-muted">Payment</span>
+            <span className="font-mono text-xs uppercase text-ink">
               {order.paymentMode === 'CASH' ? 'Cash on delivery' : 'Paid online'}
             </span>
           </div>
@@ -115,13 +118,15 @@ export default function OrderDetail() {
       </Card>
 
       {order.orderItemDTO?.length > 0 && (
-        <Card className="mb-4">
-          <h2 className="mb-3 text-sm font-semibold text-white">Items</h2>
-          <ul className="space-y-2">
+        <Card>
+          <h2 className="mb-3 font-mono text-xs font-semibold uppercase tracking-widest text-muted">
+            // Items
+          </h2>
+          <ul className="divide-y divide-border">
             {order.orderItemDTO.map((item, i) => (
-              <li key={item.orderItemId || i} className="flex justify-between text-sm">
+              <li key={item.orderItemId || i} className="flex justify-between py-2.5 text-sm text-ink">
                 <span>{item.name} × {item.quantity}</span>
-                <span>{formatCurrency(item.price)}</span>
+                <span className="font-mono font-medium">{formatCurrency(item.price)}</span>
               </li>
             ))}
           </ul>
@@ -129,18 +134,20 @@ export default function OrderDetail() {
       )}
 
       {canCancel && (
-        <Button
-          variant="danger"
-          disabled={isPaymentProcessing}
-          onClick={() => setCancelOpen(true)}
-        >
-          Cancel order
-        </Button>
-      )}
-      {canCancel && isPaymentProcessing && (
-        <p className="mt-2 text-xs text-white/50">
-          Please wait until payment is confirmed before cancelling.
-        </p>
+        <div>
+          <Button
+            variant="danger"
+            disabled={isPaymentProcessing}
+            onClick={() => setCancelOpen(true)}
+          >
+            Cancel order
+          </Button>
+          {isPaymentProcessing && (
+            <p className="mt-2 font-mono text-xs text-muted">
+              * Please wait until payment is confirmed before cancelling.
+            </p>
+          )}
+        </div>
       )}
 
       <Modal

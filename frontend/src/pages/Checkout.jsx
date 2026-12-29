@@ -13,6 +13,7 @@ import EmptyState from '../components/EmptyState'
 import StripePayment from '../components/StripePayment'
 
 const emptyAddressForm = { houseNumber: '', address: '', landMark: '', state: '', country: '', zipCode: '' }
+
 export default function Checkout() {
   const { total, fetchCart } = useCart()
   const toast = useToast()
@@ -27,7 +28,6 @@ export default function Checkout() {
   const [orderTotal, setOrderTotal] = useState(0)
   const [submitting, setSubmitting] = useState(false)
 
-  // Inline add-address form state
   const [showAddForm, setShowAddForm] = useState(false)
   const [addressForm, setAddressForm] = useState(emptyAddressForm)
   const [savingAddress, setSavingAddress] = useState(false)
@@ -48,7 +48,7 @@ export default function Checkout() {
         if (data.length > 0) {
           setSelectedAddressId(data[0].addressId)
         } else {
-          setShowAddForm(true) // no saved addresses — open the form right away
+          setShowAddForm(true)
         }
       } catch (err) {
         if (!cancelled) toast.error(getErrorMessage(err))
@@ -67,20 +67,19 @@ export default function Checkout() {
     e.preventDefault()
     setSavingAddress(true)
     try {
-    const payload = {
-  houseNumber: Number(addressForm.houseNumber),
-  address: addressForm.address,
-  landMark: addressForm.landMark,
-  state: addressForm.state,
-  country: addressForm.country,
-  zipCode: Number(addressForm.zipCode),
-}
+      const payload = {
+        houseNumber: Number(addressForm.houseNumber),
+        address: addressForm.address,
+        landMark: addressForm.landMark,
+        state: addressForm.state,
+        country: addressForm.country,
+        zipCode: Number(addressForm.zipCode),
+      }
       const created = await addressApi.createAddress(payload)
       toast.success('Address added')
       setAddressForm(emptyAddressForm)
       setShowAddForm(false)
       const data = await loadAddresses()
-      // select the newly created address if we can identify it, else fall back to first
       const newId = created?.addressId ?? data[data.length - 1]?.addressId
       if (newId) setSelectedAddressId(newId)
     } catch (err) {
@@ -99,8 +98,8 @@ export default function Checkout() {
     try {
       const order = await orderApi.createOrder()
       await orderApi.setOrderAddress(order.orderId, selectedAddressId)
-      setOrderTotal(total) // snapshot before cart clears
-      await fetchCart() // cart is now cleared server-side
+      setOrderTotal(total)
+      await fetchCart()
       setOrderId(order.orderId)
       setStep('payment-method')
     } catch (err) {
@@ -125,10 +124,25 @@ export default function Checkout() {
 
   if (loading) return <LoadingSpinner />
 
+  const stepIndex = step === 'address' ? 1 : step === 'payment-method' ? 2 : 3
+
+  const StepHeader = ({ title }) => (
+    <div className="mb-6 border-b border-ink pb-4">
+      <div className="mb-2 flex items-center gap-4 font-mono text-[11px] uppercase tracking-widest">
+        <span className={stepIndex === 1 ? 'font-semibold text-accent-red' : 'text-muted'}>01 Address</span>
+        <span className="text-border">/</span>
+        <span className={stepIndex === 2 ? 'font-semibold text-accent-red' : 'text-muted'}>02 Method</span>
+        <span className="text-border">/</span>
+        <span className={stepIndex === 3 ? 'font-semibold text-accent-red' : 'text-muted'}>03 Confirm</span>
+      </div>
+      <h1 className="font-display text-3xl font-semibold tracking-tight text-ink">{title}</h1>
+    </div>
+  )
+
   if (step === 'address') {
     return (
       <div className="max-w-2xl">
-        <h1 className="mb-6 text-2xl font-semibold text-zinc-50">Select delivery address</h1>
+        <StepHeader title="Select delivery address" />
 
         {addresses.length === 0 && !showAddForm ? (
           <EmptyState
@@ -137,34 +151,48 @@ export default function Checkout() {
             action={<Button onClick={() => setShowAddForm(true)}>Add address</Button>}
           />
         ) : (
-          <div className="space-y-3 mb-4">
-            {addresses.map((addr) => (
-              <Card
-                key={addr.addressId}
-                className={`cursor-pointer ${selectedAddressId === addr.addressId ? 'ring-2 ring-green-500' : ''}`}
-                onClick={() => setSelectedAddressId(addr.addressId)}
-              >
-                <p className="font-medium text-zinc-50">
-                  {addr.houseNumber}, {addr.address}
-                </p>
-                {addr.landMark && (
-                  <p className="text-sm text-muted">Landmark: {addr.landMark}</p>
-                )}
-                <p className="text-sm text-muted">{addr.state} - {addr.zipCode}</p>
-              </Card>
-            ))}
+          <div className="mb-4 divide-y divide-ink border border-ink bg-surface">
+            {addresses.map((addr) => {
+              const selected = selectedAddressId === addr.addressId
+              return (
+                <div
+                  key={addr.addressId}
+                  onClick={() => setSelectedAddressId(addr.addressId)}
+                  className={`cursor-pointer p-4 transition-colors ${
+                    selected ? 'bg-accent-ice/60 border-l-4 border-l-ink' : 'hover:bg-surface-raised'
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <p className="font-medium text-ink">
+                      {addr.houseNumber}, {addr.address}
+                    </p>
+                    {selected && (
+                      <span className="font-mono text-[10px] font-semibold uppercase tracking-widest text-ink">
+                        [Selected]
+                      </span>
+                    )}
+                  </div>
+                  {addr.landMark && (
+                    <p className="mt-0.5 text-sm text-muted">Landmark: {addr.landMark}</p>
+                  )}
+                  <p className="mt-0.5 font-mono text-xs text-muted">{addr.state} — {addr.zipCode}</p>
+                </div>
+              )
+            })}
           </div>
         )}
 
         {addresses.length > 0 && !showAddForm && (
-          <Button variant="secondary" size="sm" className="mb-4" onClick={() => setShowAddForm(true)}>
+          <Button variant="secondary" size="sm" className="mb-5" onClick={() => setShowAddForm(true)}>
             + Add new address
           </Button>
         )}
 
         {showAddForm && (
-          <Card className="mb-4">
-            <h3 className="mb-3 text-sm font-semibold text-zinc-50">Add address</h3>
+          <Card className="mb-5 bg-surface-raised">
+            <h3 className="mb-4 font-mono text-xs font-semibold uppercase tracking-widest text-ink">
+              // New address
+            </h3>
             <form onSubmit={handleAddAddress} className="space-y-3">
               <div className="grid gap-3 sm:grid-cols-2">
                 <Input
@@ -193,22 +221,21 @@ export default function Checkout() {
                 value={addressForm.landMark}
                 onChange={(e) => setAddressForm({ ...addressForm, landMark: e.target.value })}
               />
-              <Input
-                label="State"
-                value={addressForm.state}
-                onChange={(e) => setAddressForm({ ...addressForm, state: e.target.value })}
-                required
-              />
               <div className="grid gap-3 sm:grid-cols-2">
-
-  <Input
-    label="Country"
-    value={addressForm.country}
-    onChange={(e) => setAddressForm({ ...addressForm, country: e.target.value })}
-    required
-  />
-</div>
-              <div className="flex gap-2">
+                <Input
+                  label="State"
+                  value={addressForm.state}
+                  onChange={(e) => setAddressForm({ ...addressForm, state: e.target.value })}
+                  required
+                />
+                <Input
+                  label="Country"
+                  value={addressForm.country}
+                  onChange={(e) => setAddressForm({ ...addressForm, country: e.target.value })}
+                  required
+                />
+              </div>
+              <div className="flex gap-2 pt-2">
                 <Button type="submit" size="sm" disabled={savingAddress}>
                   {savingAddress ? 'Saving…' : 'Save address'}
                 </Button>
@@ -227,17 +254,17 @@ export default function Checkout() {
           </Card>
         )}
 
-        <Card>
+        <Card className="bg-surface-raised">
           <div className="flex items-center justify-between">
-            <span className="font-semibold text-zinc-50">Order total</span>
-            <span className="text-lg font-bold">{formatCurrency(total)}</span>
+            <span className="font-mono text-xs uppercase tracking-widest text-muted">Order total</span>
+            <span className="font-mono text-xl font-bold text-ink">{formatCurrency(total)}</span>
           </div>
           <Button
             className="mt-4 w-full"
             disabled={submitting || !selectedAddressId}
             onClick={handleContinueToPayment}
           >
-            {submitting ? 'Creating order…' : 'Continue to payment'}
+            {submitting ? 'Creating order…' : 'Continue to payment ↗'}
           </Button>
         </Card>
       </div>
@@ -247,16 +274,26 @@ export default function Checkout() {
   if (step === 'payment-method') {
     return (
       <div className="max-w-2xl">
-        <h1 className="mb-6 text-2xl font-semibold text-zinc-50">Choose payment method</h1>
-        <div className="space-y-3">
-          <Card className="cursor-pointer" onClick={() => setStep('cod')}>
-            <p className="font-medium text-zinc-50">Cash on delivery</p>
-            <p className="text-sm text-muted">Pay when your order arrives</p>
-          </Card>
-          <Card className="cursor-pointer" onClick={() => setStep('online')}>
-            <p className="font-medium text-zinc-50">Pay online</p>
-            <p className="text-sm text-muted">Card, UPI, or other methods</p>
-          </Card>
+        <StepHeader title="Choose payment method" />
+        <div className="grid border-l border-t border-ink sm:grid-cols-2">
+          <button
+            type="button"
+            onClick={() => setStep('cod')}
+            className="border-b border-r border-ink bg-surface p-6 text-left transition-colors hover:bg-surface-raised cursor-pointer"
+          >
+            <span className="font-mono text-xs text-muted">01</span>
+            <p className="mt-2 font-display text-lg font-semibold text-ink">Cash on delivery</p>
+            <p className="mt-1 text-sm text-muted">Pay when your order arrives.</p>
+          </button>
+          <button
+            type="button"
+            onClick={() => setStep('online')}
+            className="border-b border-r border-ink bg-surface p-6 text-left transition-colors hover:bg-accent-ice/40 cursor-pointer"
+          >
+            <span className="font-mono text-xs text-accent-red">02 // STRIPE</span>
+            <p className="mt-2 font-display text-lg font-semibold text-ink">Pay online</p>
+            <p className="mt-1 text-sm text-muted">Card, UPI, or other verified methods.</p>
+          </button>
         </div>
       </div>
     )
@@ -264,19 +301,24 @@ export default function Checkout() {
 
   if (step === 'cod') {
     return (
-      <Card className="max-w-md">
-        <p className="mb-4 text-zinc-50">Confirm cash on delivery for {formatCurrency(orderTotal)}?</p>
-        <Button className="w-full" disabled={submitting} onClick={handleConfirmCod}>
-          {submitting ? 'Confirming…' : 'Confirm order'}
-        </Button>
-      </Card>
+      <div className="max-w-md">
+        <StepHeader title="Confirm COD" />
+        <Card>
+          <p className="mb-5 text-sm text-ink">
+            Confirm cash on delivery for <span className="font-mono font-bold">{formatCurrency(orderTotal)}</span>?
+          </p>
+          <Button className="w-full" disabled={submitting} onClick={handleConfirmCod}>
+            {submitting ? 'Confirming…' : 'Confirm order ↗'}
+          </Button>
+        </Card>
+      </div>
     )
   }
 
   if (step === 'online') {
     return (
       <div className="max-w-md">
-        <h1 className="mb-6 text-2xl font-semibold text-zinc-50">Pay {formatCurrency(orderTotal)}</h1>
+        <StepHeader title={`Pay ${formatCurrency(orderTotal)}`} />
         <Card>
           <StripePayment
             orderId={orderId}

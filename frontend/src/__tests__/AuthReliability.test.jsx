@@ -9,7 +9,6 @@ import Signup from '../pages/Signup'
 import api from '../api/client'
 import * as authApi from '../api/auth'
 import * as usersApi from '../api/users'
-import * as restaurantApi from '../api/restaurant'
 
 vi.mock('../api/auth', async (importOriginal) => {
   const actual = await importOriginal()

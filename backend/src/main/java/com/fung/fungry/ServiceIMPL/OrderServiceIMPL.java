@@ -19,6 +19,8 @@ import com.stripe.exception.StripeException;
 import com.stripe.model.Refund;
 import com.stripe.net.RequestOptions;
 import com.stripe.param.RefundCreateParams;
+import io.micrometer.core.instrument.MeterRegistry;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -47,6 +49,15 @@ public class OrderServiceIMPL implements OrderService {
     private final
     RestaurantRepository restaurantRepository;
     private final MenuItemRepository menuItemRepository;
+
+    @Autowired(required = false)
+    private MeterRegistry meterRegistry;
+
+    private void incrementMetric(String name) {
+        if (meterRegistry != null) {
+            meterRegistry.counter(name).increment();
+        }
+    }
 
     public List<OrderItem> cartToOrderItem(List<CartItem>cartItems,Order order)
     {
@@ -83,19 +94,26 @@ public class OrderServiceIMPL implements OrderService {
             throw new CartOperationException("Cart is empty");
         }
 
-        // Check availability and reserve stock BEFORE committing to the order,
-        // so a failure here leaves nothing half-decremented (rolled back by @Transactional).
+        // Lock MenuItem rows in canonical menuItemId order (prevents deadlocks when two carts share items)
+        // and reserve stock atomically inside @Transactional so concurrent buyers cannot oversell.
+        List<CartItem> orderedItems = cartItems.stream()
+                .sorted(java.util.Comparator.comparing(ci -> ci.getMenuItem().getMenuItemId()))
+                .toList();
+
         long recalculatedAmount = 0L;
-        for (CartItem cartItem : cartItems) {
-            MenuItem menuItem = cartItem.getMenuItem();
-            if (menuItem.getAvailableQuantity() < cartItem.getQuantity()) {
+        for (CartItem cartItem : orderedItems) {
+            MenuItem lockedItem = menuItemRepository.findByIdForUpdate(cartItem.getMenuItem().getMenuItemId())
+                    .orElseThrow(() -> new ResourceNotFoundException("No such MenuItem Present"));
+            if (!Boolean.TRUE.equals(lockedItem.getIsAvailable())
+                    || lockedItem.getAvailableQuantity() < cartItem.getQuantity()) {
+                incrementMetric("fungry.orders.stock.rejected");
                 throw new CartOperationException(
-                        "Not enough stock for " + menuItem.getName() + ", only " + menuItem.getAvailableQuantity() + " left");
+                        "Not enough stock for " + lockedItem.getName() + ", only " + lockedItem.getAvailableQuantity() + " left");
             }
-            recalculatedAmount += menuItem.getPrice() * cartItem.getQuantity();
-        }
-        for (CartItem cartItem : cartItems) {
-            reduceMenuItems(cartItem.getMenuItem().getMenuItemId(), cartItem.getQuantity());
+            lockedItem.setAvailableQuantity(lockedItem.getAvailableQuantity() - cartItem.getQuantity());
+            menuItemRepository.save(lockedItem);
+            cartItem.setMenuItem(lockedItem);
+            recalculatedAmount += lockedItem.getPrice() * cartItem.getQuantity();
         }
 
         order.setOrderItems(cartToOrderItem(cartItems, order));
@@ -107,6 +125,7 @@ public class OrderServiceIMPL implements OrderService {
         order.setUser(user);
         order.setExpectedTimeInMinutes(10);
         orderRepository.save(order);
+        incrementMetric("fungry.orders.created");
         log.info("created order entity for user ={} ,with order id={}", userId, order.getOrderId());
 
         cart.setRestaurant(null);
@@ -334,14 +353,14 @@ public class OrderServiceIMPL implements OrderService {
 
     @Override
     public void reduceMenuItems(Long menuItemId,Integer quantity) {
-        MenuItem item=menuItemRepository.findById(menuItemId).orElseThrow(()->new ResourceNotFoundException("No such MenuItem Present"));
+        MenuItem item=menuItemRepository.findByIdForUpdate(menuItemId).orElseThrow(()->new ResourceNotFoundException("No such MenuItem Present"));
         item.setAvailableQuantity(item.getAvailableQuantity()-quantity);
         menuItemRepository.save(item);
     }
 
     @Override
     public void revertMenuItems(Long menuItemId,Integer quantity) {
-        MenuItem item=menuItemRepository.findById(menuItemId).orElseThrow(()->new ResourceNotFoundException("No such MenuItem Present"));
+        MenuItem item=menuItemRepository.findByIdForUpdate(menuItemId).orElseThrow(()->new ResourceNotFoundException("No such MenuItem Present"));
         item.setAvailableQuantity(item.getAvailableQuantity()+quantity);
         menuItemRepository.save(item);
 

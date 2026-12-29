@@ -30,10 +30,22 @@ export default function StripePayment({ orderId, onConfirmed }) {
     return () => { cancelled = true }
   }, [orderId])
 
-  if (error) return <p className="text-red-400">{error}</p>
+  if (error) return <p className="text-sm text-accent-red">{error}</p>
   if (!clientSecret) return <LoadingSpinner label="Setting up payment" />
 
-  const options = { clientSecret, appearance: { theme: 'night' } }
+  const options = {
+    clientSecret,
+    appearance: {
+      theme: 'flat',
+      variables: {
+        colorPrimary: '#111111',
+        colorBackground: '#ffffff',
+        colorText: '#111111',
+        colorDanger: '#e8452c',
+        borderRadius: '0px',
+      },
+    },
+  }
 
   return (
     <Elements stripe={stripePromise} options={options}>

@@ -470,6 +470,91 @@ class OrderPaymentFlowIntegrationTest {
         assertThat(savedOrder.getPaymentIdempotencyKey()).isEqualTo("idem-order-" + orderId);
     }
 
+    @Test
+    @DisplayName("INT-09: 5 concurrent customers ordering the last 1 item must yield exactly 1 order, 4 rejections, and 0 stock (never negative)")
+    void int09_concurrentLastItemOrdersMustNotOversellStock() throws Exception {
+        TestActors actors = seedRestaurantAndMenu("Flash Kitchen", "Limited Edition Biryani", 350L, 1);
+
+        int buyers = 5;
+        List<MockHttpSession> buyerSessions = new ArrayList<>();
+        for (int i = 0; i < buyers; i++) {
+            MockHttpSession session = registerAndLoginCustomer("buyer" + i + "@fungry.test");
+            mockMvc.perform(post("/api-v2.0/cart/add/" + actors.menuItemId).session(session))
+                    .andExpect(status().isOk());
+            buyerSessions.add(session);
+        }
+
+        ExecutorService pool = Executors.newFixedThreadPool(buyers);
+        CountDownLatch ready = new CountDownLatch(buyers);
+        CountDownLatch go = new CountDownLatch(1);
+
+        AtomicInteger succeeded200 = new AtomicInteger();
+        AtomicInteger rejected4xx = new AtomicInteger();
+        AtomicInteger unexpectedOrError = new AtomicInteger();
+        List<String> errorDetails = new CopyOnWriteArrayList<>();
+
+        List<Future<?>> futures = new ArrayList<>();
+        for (MockHttpSession session : buyerSessions) {
+            futures.add(pool.submit(() -> {
+                ready.countDown();
+                try {
+                    go.await(5, TimeUnit.SECONDS);
+                    int status = mockMvc.perform(post("/api-v2.0/order/").session(session))
+                            .andReturn()
+                            .getResponse()
+                            .getStatus();
+                    if (status == 200) {
+                        succeeded200.incrementAndGet();
+                    } else if (status >= 400 && status < 500) {
+                        rejected4xx.incrementAndGet();
+                    } else {
+                        unexpectedOrError.incrementAndGet();
+                        errorDetails.add("Unexpected HTTP status: " + status);
+                    }
+                } catch (Throwable t) {
+                    unexpectedOrError.incrementAndGet();
+                    errorDetails.add(t.getClass().getSimpleName() + ": " + t.getMessage());
+                }
+            }));
+        }
+
+        ready.await(5, TimeUnit.SECONDS);
+        go.countDown();
+        for (Future<?> f : futures) {
+            f.get(15, TimeUnit.SECONDS);
+        }
+        pool.shutdownNow();
+
+        int remainingStock = menuItemRepository.findById(actors.menuItemId).orElseThrow().getAvailableQuantity();
+
+        assertThat(unexpectedOrError.get())
+                .as("No 500s or unhandled exceptions allowed: %s", errorDetails)
+                .isZero();
+        assertThat(succeeded200.get())
+                .as("Exactly 1 buyer should win the last 1 item (remainingStock=%d, orders=%d)",
+                        remainingStock, orderRepository.count())
+                .isEqualTo(1);
+        assertThat(rejected4xx.get()).isEqualTo(buyers - 1);
+        assertThat(remainingStock).isZero();
+        assertThat(orderRepository.count()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("INT-10: /actuator/prometheus is publicly scrapable and exports HTTP histograms and custom Fungry reliability metrics")
+    void int10_actuatorPrometheusExportsHttpAndCustomMetrics() throws Exception {
+        TestActors actors = seedRestaurantAndMenu("Metric Cafe", "Filter Coffee", 80L, 5);
+        MockHttpSession customerSession = registerAndLoginCustomer("metrics@fungry.test");
+        createPaidConfirmedOrder(customerSession, actors.menuItemId, 1, "pi_metrics_010");
+
+        mockMvc.perform(get("/actuator/prometheus"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("http_server_requests_seconds_bucket")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("fungry_orders_total")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("fungry_redis_cache_errors_total")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("fungry_stripe_webhook_total")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("jvm_memory_used_bytes")));
+    }
+
     // ---------- Helpers ----------
 
     private record TestActors(MockHttpSession adminSession, MockHttpSession ownerSession,

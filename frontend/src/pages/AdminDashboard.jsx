@@ -1,14 +1,12 @@
 import { useEffect, useState } from 'react'
-import * as usersApi from '../api/users'
 import * as adminApi from '../api/admin'
 import { useToast } from '../context/ToastContext'
-import { formatCurrency, formatDate, getErrorMessage, ROLES } from '../utils/constants'
+import { formatCurrency, formatDate, getErrorMessage } from '../utils/constants'
 import Button from '../components/Button'
-import Card from '../components/Card'
 import LoadingSpinner from '../components/LoadingSpinner'
 import EmptyState from '../components/EmptyState'
 import Badge from '../components/Badge'
-import RestaurantsTab from './RestaurantsTab' // adjust path
+import RestaurantsTab from './RestaurantsTab'
 
 const ALL_ROLES = ['CUSTOMER', 'RESTAURANT_OWNER', 'ADMIN', 'DELIVERY_GUY']
 
@@ -22,20 +20,20 @@ export default function AdminDashboard() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-white">Admin dashboard</h1>
-        <p className="text-sm text-muted">Manage users and restaurants</p>
+      <div className="border-b border-ink pb-4">
+        <p className="font-mono text-[11px] uppercase tracking-widest text-muted">// Operations</p>
+        <h1 className="font-display text-3xl font-semibold tracking-tight text-ink">Admin dashboard</h1>
       </div>
 
-      <div className="flex gap-1 border-b border-border">
+      <div className="flex border-b border-ink">
         {TABS.map((t) => (
           <button
             key={t.key}
             onClick={() => setTab(t.key)}
-            className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ${
+            className={`-mb-px border border-b-0 px-5 py-2.5 font-mono text-xs font-medium uppercase tracking-widest transition-colors cursor-pointer ${
               tab === t.key
-                ? 'border-primary-500 text-primary-400'
-                : 'border-transparent text-muted hover:text-zinc-100'
+                ? 'border-ink bg-ink text-white'
+                : 'border-transparent text-muted hover:text-ink'
             }`}
           >
             {t.label}
@@ -44,14 +42,10 @@ export default function AdminDashboard() {
       </div>
 
       {tab === 'users' && <UsersTab />}
-
       {tab === 'restaurants' && <RestaurantsTab />}
-      
     </div>
   )
 }
-
-// ─── Users Tab ──────────────────────────────────────────────────────────────
 
 function UsersTab() {
   const toast = useToast()
@@ -65,7 +59,6 @@ function UsersTab() {
   const load = async () => {
     setLoading(true)
     try {
-      // FIXED: getAllUsers lives in admin.js, not users.js
       const data = await adminApi.getAllUsers({
         page,
         size,
@@ -90,13 +83,12 @@ function UsersTab() {
   }
 
   return (
-    <div>
-      <div className="mb-4 flex items-center justify-between">
-        <h2 className="text-lg font-semibold text-white">All users</h2>
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <h2 className="font-display text-lg font-semibold text-ink">All users</h2>
         <select
           value={roleFilter}
           onChange={(e) => { setRoleFilter(e.target.value); setPage(0); setExpandedId(null) }}
-          className="rounded-lg border border-border px-3 py-1.5 text-sm"
         >
           <option value="">All roles</option>
           {ALL_ROLES.map((r) => (
@@ -110,52 +102,52 @@ function UsersTab() {
       ) : users.length === 0 ? (
         <EmptyState title="No users found" description="Try a different role filter." />
       ) : (
-        <div className="space-y-2">
+        <div className="divide-y divide-ink border border-ink bg-surface">
           {users.map((user) => (
-            <Card key={user.userId} className="p-0 overflow-hidden">
+            <div key={user.userId}>
               <button
                 onClick={() => toggleExpand(user.userId)}
-                className="flex w-full items-center justify-between px-4 py-3 text-left hover:bg-surface-overlay"
+                className="flex w-full items-center justify-between px-4 py-3.5 text-left transition-colors hover:bg-surface-raised cursor-pointer"
               >
                 <div>
-                  <p className="font-medium text-white">{user.userName}</p>
-                  <p className="text-sm text-white/70">{user.userEmail}</p>
+                  <p className="font-medium text-ink">{user.userName}</p>
+                  <p className="font-mono text-xs text-muted">{user.userEmail}</p>
                 </div>
                 <div className="flex items-center gap-3">
                   <Badge status={user.userRole} />
-                  <span className="text-white/60">{expandedId === user.userId ? '▲' : '▼'}</span>
+                  <span className="font-mono text-xs text-muted">{expandedId === user.userId ? '[-]' : '[+]'}</span>
                 </div>
               </button>
 
               {expandedId === user.userId && (
                 <UserDetailPanel user={user} onUpdated={load} toast={toast} />
               )}
-            </Card>
+            </div>
           ))}
         </div>
       )}
 
-      <div className="mt-6 flex justify-center gap-3">
-        <button
+      <div className="flex justify-center gap-3 pt-2">
+        <Button
+          variant="secondary"
+          size="sm"
           disabled={page === 0}
           onClick={() => { setPage((p) => p - 1); setExpandedId(null) }}
-          className="rounded-lg border border-border px-4 py-2 text-sm disabled:opacity-50"
         >
-          Previous
-        </button>
-        <button
+          ← Previous
+        </Button>
+        <Button
+          variant="secondary"
+          size="sm"
           disabled={users.length < size}
           onClick={() => { setPage((p) => p + 1); setExpandedId(null) }}
-          className="rounded-lg border border-border px-4 py-2 text-sm disabled:opacity-50"
         >
-          Next
-        </button>
+          Next →
+        </Button>
       </div>
     </div>
   )
 }
-
-// ─── Expanded user detail: edit info, change role, order history ──────────────
 
 function UserDetailPanel({ user, onUpdated, toast }) {
   const [form, setForm] = useState({
@@ -192,44 +184,44 @@ function UserDetailPanel({ user, onUpdated, toast }) {
   }
 
   return (
-    <div className="border-t border-border bg-surface px-4 py-4">
+    <div className="border-t border-ink bg-surface-raised px-5 py-5">
       <div className="grid gap-6 sm:grid-cols-2">
         <div>
-          <h3 className="mb-3 text-sm font-semibold text-white">Edit user</h3>
+          <h3 className="mb-3 font-mono text-xs font-semibold uppercase tracking-widest text-ink">// Edit user</h3>
           <form onSubmit={handleSave} className="space-y-3">
             <div>
-              <label className="block text-xs font-medium text-white/80">Name</label>
+              <label className="block font-mono text-[11px] uppercase tracking-wider text-ink">Name</label>
               <input
                 value={form.userName}
                 onChange={(e) => setForm({ ...form, userName: e.target.value })}
-                className="mt-1 w-full rounded-lg border border-border px-3 py-1.5 text-sm"
+                className="mt-1 w-full rounded-none border border-ink bg-surface px-3 py-2 text-sm text-ink"
                 required
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-white/80">Email</label>
+              <label className="block font-mono text-[11px] uppercase tracking-wider text-ink">Email</label>
               <input
                 type="email"
                 value={form.userEmail}
                 onChange={(e) => setForm({ ...form, userEmail: e.target.value })}
-                className="mt-1 w-full rounded-lg border border-border px-3 py-1.5 text-sm"
+                className="mt-1 w-full rounded-none border border-ink bg-surface px-3 py-2 text-sm text-ink"
                 required
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-white/80">Phone</label>
+              <label className="block font-mono text-[11px] uppercase tracking-wider text-ink">Phone</label>
               <input
                 value={form.phoneNumber}
                 onChange={(e) => setForm({ ...form, phoneNumber: e.target.value })}
-                className="mt-1 w-full rounded-lg border border-border px-3 py-1.5 text-sm"
+                className="mt-1 w-full rounded-none border border-ink bg-surface px-3 py-2 text-sm text-ink"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-white/80">Role</label>
+              <label className="block font-mono text-[11px] uppercase tracking-wider text-ink">Role</label>
               <select
                 value={form.userRole}
                 onChange={(e) => setForm({ ...form, userRole: e.target.value })}
-                className="mt-1 w-full rounded-lg border border-border px-3 py-1.5 text-sm"
+                className="mt-1 w-full"
               >
                 {ALL_ROLES.map((r) => (
                   <option key={r} value={r}>{r.replace('_', ' ')}</option>
@@ -243,24 +235,24 @@ function UserDetailPanel({ user, onUpdated, toast }) {
         </div>
 
         <div>
-          <h3 className="mb-3 text-sm font-semibold text-white">Recent orders</h3>
+          <h3 className="mb-3 font-mono text-xs font-semibold uppercase tracking-widest text-ink">// Recent orders</h3>
           {ordersLoading ? (
-            <p className="text-sm text-white/70">Loading…</p>
+            <p className="text-sm text-muted">Loading…</p>
           ) : orders.length === 0 ? (
-            <p className="text-sm text-white/70">No orders yet.</p>
+            <p className="text-sm text-muted">No orders yet.</p>
           ) : (
-            <div className="space-y-2">
+            <div className="divide-y divide-border border border-ink bg-surface">
               {orders.map((order) => (
-                <div key={order.orderId} className="rounded-lg border border-border bg-surface-raised px-3 py-2">
+                <div key={order.orderId} className="px-3.5 py-2.5">
                   <div className="flex items-center justify-between">
-                    <p className="text-sm font-medium text-white">Order #{order.orderId}</p>
+                    <p className="font-mono text-xs font-semibold text-ink">ORDER #{order.orderId}</p>
                     <Badge status={order.status} />
                   </div>
-                  <div className="mt-1 flex items-center justify-between text-xs text-white/70">
+                  <div className="mt-1 flex items-center justify-between text-xs text-muted">
                     <span>{order.restaurantName}</span>
-                    <span>{formatDate(order.createdTime)}</span>
+                    <span className="font-mono">{formatDate(order.createdTime)}</span>
                   </div>
-                  <p className="mt-1 text-sm font-semibold text-white">{formatCurrency(order.totalAmt)}</p>
+                  <p className="mt-1 font-mono text-xs font-bold text-ink">{formatCurrency(order.totalAmt)}</p>
                 </div>
               ))}
             </div>

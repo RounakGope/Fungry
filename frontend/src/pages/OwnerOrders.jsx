@@ -10,7 +10,7 @@ import {
   TERMINAL_STATUSES,
 } from '../utils/constants'
 import Badge from '../components/Badge'
-import Card from '../components/Card'
+import Button from '../components/Button'
 import LoadingSpinner from '../components/LoadingSpinner'
 import EmptyState from '../components/EmptyState'
 import RestaurantOnboarding from './RestaurantOnboarding'
@@ -21,7 +21,6 @@ export default function OwnerOrders() {
   const [orders, setOrders] = useState([])
   const [loading, setLoading] = useState(true)
   const [updatingId, setUpdatingId] = useState(null)
-  
 
   const load = async () => {
     if (!restaurant?.restaurantId) return
@@ -59,53 +58,55 @@ export default function OwnerOrders() {
   if (loading) return <LoadingSpinner label="Loading orders" />
 
   return (
-    <div>
-      <h1 className="mb-6 text-2xl font-bold text-white">Order history</h1>
+    <div className="space-y-6">
+      <div className="border-b border-ink pb-4">
+        <p className="font-mono text-[11px] uppercase tracking-widest text-muted">// Fulfillment Queue</p>
+        <h1 className="font-display text-3xl font-semibold tracking-tight text-ink">Order history</h1>
+      </div>
 
       {orders.length === 0 ? (
         <EmptyState title="No orders yet" description="Orders for this restaurant will appear here." />
       ) : (
-        <div className="space-y-3">
+        <div className="divide-y divide-ink border border-ink bg-surface">
           {orders.map((order) => {
             const nextStatus = NEXT_STATUS_MAP[order.status]
             const isTerminal = TERMINAL_STATUSES.includes(order.status)
             const isUpdating = updatingId === order.orderId
 
             return (
-              <Card key={order.orderId}>
+              <div key={order.orderId} className="p-5">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div>
-  <p className="font-medium text-white">Order #{order.orderId}</p>
-  <p className="mt-1 text-sm text-white/70">{formatDate(order.createdTime)}</p>
-  {order.customerName && (
-    <p className="mt-1 text-sm text-white/80">
-      {order.customerName}{order.customerMobile ? ` · ${order.customerMobile}` : ''}
-    </p>
-  )}
-  <p className="mt-2 text-sm font-semibold text-white">{formatCurrency(order.totalAmt)}</p>
-</div>
+                    <p className="font-mono text-sm font-semibold text-ink">ORDER #{order.orderId}</p>
+                    <p className="mt-1 font-mono text-xs text-muted">{formatDate(order.createdTime)}</p>
+                    {order.customerName && (
+                      <p className="mt-1 text-sm text-ink">
+                        {order.customerName}{order.customerMobile ? ` · ${order.customerMobile}` : ''}
+                      </p>
+                    )}
+                    <p className="mt-2 font-mono text-sm font-bold text-ink">{formatCurrency(order.totalAmt)}</p>
+                  </div>
                   <Badge status={order.status} />
                 </div>
 
-                <div className="mt-4 flex items-center gap-2">
+                <div className="mt-4 flex items-center gap-2 border-t border-border pt-3">
                   {isTerminal ? (
-                    <span className="text-xs text-white/50">
-                      No further action — order is {order.status.toLowerCase()}.
+                    <span className="font-mono text-xs uppercase text-muted">
+                      Terminal — {order.status.toLowerCase()}
                     </span>
                   ) : nextStatus ? (
-                    <button
-                      type="button"
+                    <Button
+                      size="sm"
                       disabled={isUpdating}
                       onClick={() => handleAdvanceStatus(order.orderId, nextStatus)}
-                      className="rounded-md bg-green-600 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
                     >
-                      {isUpdating ? 'Updating…' : `Mark as ${nextStatus.replace(/_/g, ' ')}`}
-                    </button>
+                      {isUpdating ? 'Updating…' : `Mark as ${nextStatus.replace(/_/g, ' ')} →`}
+                    </Button>
                   ) : (
-                    <span className="text-xs text-white/50">Awaiting confirmation</span>
+                    <span className="font-mono text-xs uppercase text-muted">Awaiting confirmation</span>
                   )}
                 </div>
-              </Card>
+              </div>
             )
           })}
         </div>

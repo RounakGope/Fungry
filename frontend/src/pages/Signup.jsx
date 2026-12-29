@@ -7,7 +7,6 @@ import { useToast } from '../context/ToastContext'
 import { getErrorMessage } from '../utils/constants'
 import Button from '../components/Button'
 import Input from '../components/Input'
-import Card from '../components/Card'
 import { AuthLayout } from '../components/Layout'
 
 export default function Signup() {
@@ -37,10 +36,18 @@ export default function Signup() {
         phoneNumber: form.phone,
         password: form.password,
       })
-      await authApi.login({ userEmail: form.email, password: form.password })
-      await refreshMe()
-      toast.success('Account created')
-      navigate('/')
+
+      // Account now exists in DB — handle auto-login failure separately so the user
+      // isn't stranded on /signup hitting 409 Conflict on retry.
+      try {
+        await authApi.login({ userEmail: form.email, password: form.password })
+        await refreshMe()
+        toast.success('Account created')
+        navigate('/')
+      } catch {
+        toast.success('Account created! Please sign in to continue.')
+        navigate('/login', { replace: true })
+      }
     } catch (err) {
       toast.error(getErrorMessage(err))
     } finally {
@@ -49,25 +56,74 @@ export default function Signup() {
   }
 
   return (
-    <AuthLayout>
-      <Card className="w-full max-w-md p-5 sm:p-6">
-        <h1 className="text-xl font-semibold text-zinc-50">Create account</h1>
-        <p className="mt-1 text-sm text-muted">Join Fungry to order food</p>
-        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-          <Input label="Username" name="username" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} required />
-          <Input label="Email" name="email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required />
-          <Input label="Phone number" name="phone" type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} required />
-          <Input label="Password" name="password" type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required />
-          <Input label="Confirm password" name="confirmPassword" type="password" value={form.confirmPassword} onChange={(e) => setForm({ ...form, confirmPassword: e.target.value })} required />
-          <Button type="submit" className="w-full" disabled={loading}>
+    <AuthLayout mode="signup">
+      <div className="w-full max-w-md">
+        <div className="flex items-center gap-2.5">
+          <span className="text-xl leading-none text-ink" aria-hidden="true">✦</span>
+          <h1 className="font-display text-3xl font-semibold tracking-tight text-ink">Create account</h1>
+        </div>
+        <p className="mt-2 text-sm text-muted">Join Fungry to order from local kitchens.</p>
+
+        <form onSubmit={handleSubmit} className="mt-6 space-y-3.5">
+          <Input
+            label="Username"
+            name="username"
+            value={form.username}
+            onChange={(e) => setForm({ ...form, username: e.target.value })}
+            required
+          />
+          <Input
+            label="Email"
+            name="email"
+            type="email"
+            value={form.email}
+            onChange={(e) => setForm({ ...form, email: e.target.value })}
+            required
+          />
+          <Input
+            label="Phone number"
+            name="phone"
+            type="tel"
+            value={form.phone}
+            onChange={(e) => setForm({ ...form, phone: e.target.value })}
+            required
+          />
+          <div className="grid gap-3.5 sm:grid-cols-2">
+            <Input
+              label="Password"
+              name="password"
+              type="password"
+              value={form.password}
+              onChange={(e) => setForm({ ...form, password: e.target.value })}
+              required
+            />
+            <Input
+              label="Confirm password"
+              name="confirmPassword"
+              type="password"
+              value={form.confirmPassword}
+              onChange={(e) => setForm({ ...form, confirmPassword: e.target.value })}
+              required
+            />
+          </div>
+          <Button type="submit" className="mt-2 w-full" disabled={loading}>
             {loading ? 'Creating…' : 'Create account'}
           </Button>
         </form>
-        <p className="mt-4 text-center text-sm text-muted">
-          Already have an account?{' '}
-          <Link to="/login" className="font-medium text-primary-400 hover:text-primary-300">Sign in</Link>
-        </p>
-      </Card>
+
+        <div className="mt-6 flex items-center justify-between border-t border-border pt-4 text-xs text-muted">
+          <span>
+            <span className="mr-1 font-bold text-accent-red">*</span>
+            Already have an account?
+          </span>
+          <Link
+            to="/login"
+            className="font-mono font-semibold uppercase tracking-wider text-ink hover:text-accent-red"
+          >
+            Sign in ↗
+          </Link>
+        </div>
+      </div>
     </AuthLayout>
   )
 }

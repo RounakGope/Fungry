@@ -1,0 +1,8 @@
+# Keep Docker build context lean and avoid leaking local env files into image layers
+node_modules/
+dist/
+.vscode/
+*.log
+.env
+.env.*
+!.env.example

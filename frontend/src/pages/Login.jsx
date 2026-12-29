@@ -5,7 +5,6 @@ import { useToast } from '../context/ToastContext'
 import { getErrorMessage, ROLES } from '../utils/constants'
 import Button from '../components/Button'
 import Input from '../components/Input'
-import Card from '../components/Card'
 import { AuthLayout } from '../components/Layout'
 
 export default function Login() {
@@ -30,11 +29,15 @@ export default function Login() {
   }
 
   return (
-    <AuthLayout>
-      <Card className="w-full max-w-md p-5 sm:p-6">
-        <h1 className="text-xl font-semibold text-zinc-50">Sign in</h1>
-        <p className="mt-1 text-sm text-muted">Enter your credentials to continue</p>
-        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+    <AuthLayout mode="login">
+      <div className="w-full max-w-md">
+        <div className="flex items-center gap-2.5">
+          <span className="text-xl leading-none text-ink" aria-hidden="true">✦</span>
+          <h1 className="font-display text-3xl font-semibold tracking-tight text-ink">Sign in</h1>
+        </div>
+        <p className="mt-2 text-sm text-muted">Enter your credentials to access Fungry.</p>
+
+        <form onSubmit={handleSubmit} className="mt-7 space-y-4">
           <Input
             label="Email"
             name="userEmail"
@@ -52,15 +55,24 @@ export default function Login() {
             required
             autoComplete="current-password"
           />
-          <Button type="submit" className="w-full" disabled={loading}>
+          <Button type="submit" className="mt-2 w-full" disabled={loading}>
             {loading ? 'Signing in…' : 'Sign in'}
           </Button>
         </form>
-        <p className="mt-4 text-center text-sm text-muted">
-          No account?{' '}
-          <Link to="/signup" className="font-medium text-primary-400 hover:text-primary-300">Create one</Link>
-        </p>
-      </Card>
+
+        <div className="mt-6 flex items-center justify-between border-t border-border pt-4 text-xs text-muted">
+          <span>
+            <span className="mr-1 font-bold text-accent-red">*</span>
+            No account yet?
+          </span>
+          <Link
+            to="/signup"
+            className="font-mono font-semibold uppercase tracking-wider text-ink hover:text-accent-red"
+          >
+            Create one ↗
+          </Link>
+        </div>
+      </div>
     </AuthLayout>
   )
 }
