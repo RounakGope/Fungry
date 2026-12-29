@@ -23,6 +23,7 @@
 hs_err_pid*
 replay_pid*
 .env
+Reliabiltiy
 
 target/
 application-secrets.properties

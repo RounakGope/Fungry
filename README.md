@@ -1,5 +1,5 @@
 # 🍔 Fungry
-
+e02f0d20-3524-43cc-b15e-00127f4511dd
 A food ordering platform with separate apps for customers, restaurant owners and admins. It's built with a Spring Boot backend and a React frontend. Stripe handles card payments, Redis caches the busiest reads, and a scheduled job cancels unpaid orders.
 
 **Live:** [fungry-official.vercel.app](https://fungry-official.vercel.app) (frontend on Vercel, API on Render's free tier, so the first request after a quiet spell can take up to a minute while the backend wakes up)
